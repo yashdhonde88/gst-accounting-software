@@ -1,0 +1,370 @@
+import { and, desc, eq, gte, inArray, lte } from 'drizzle-orm'
+
+import { getDb } from '#/db/client.ts'
+import * as schema from '#/db/schema.ts'
+import {
+  applyInMemoryListFilters,
+  documentSearchCondition,
+  keysetBeforeCursorCondition,
+  parseListCursor,
+  resolveListLimit,
+} from '#/lib/list-query.ts'
+import type { ListQueryOptions } from '#/lib/list-query.ts'
+
+import type { AppDatabase } from '#/db/client.ts'
+import type { TaxMode } from '#/features/accounting/voucher-math.ts'
+import type {
+  PurchaseBillRecord,
+  PurchaseBillRepository,
+} from '#/features/purchases/purchase-bill-service.ts'
+
+export class InMemoryPurchaseBillRepository implements PurchaseBillRepository {
+  private readonly bills: Array<PurchaseBillRecord> = []
+
+  async findBySupplierBillNumber(input: {
+    companyId: string
+    supplierId: string
+    supplierBillNumber: string
+    financialYearStart: string
+  }) {
+    return (
+      this.bills.find(
+        (bill) =>
+          bill.companyId === input.companyId &&
+          bill.supplierId === input.supplierId &&
+          bill.supplierBillNumber === input.supplierBillNumber &&
+          bill.financialYearStart === input.financialYearStart,
+      ) ?? null
+    )
+  }
+
+  async create(bill: PurchaseBillRecord) {
+    this.bills.push(bill)
+    return bill
+  }
+
+  async findById(id: string) {
+    return this.bills.find((bill) => bill.id === id) ?? null
+  }
+
+  async lockById(id: string) {
+    return this.findById(id)
+  }
+
+  async save(bill: PurchaseBillRecord) {
+    const index = this.bills.findIndex((item) => item.id === bill.id)
+    if (index >= 0) {
+      this.bills[index] = bill
+    }
+    return bill
+  }
+
+  async listByCompanyId(companyId: string, options?: ListQueryOptions) {
+    return applyInMemoryListFilters(
+      this.bills.filter((bill) => bill.companyId === companyId),
+      options,
+      (bill) => bill.billDate,
+      (bill) => bill.supplierId,
+      (bill) => `${bill.supplierBillNumber} ${bill.partyNameSnapshot}`,
+      (bill) => bill.paymentStatus,
+    ).map((bill) =>
+      options?.includeLines === false ? { ...bill, lines: [] } : bill,
+    )
+  }
+}
+
+type PurchaseBillRow = typeof schema.purchaseBills.$inferSelect
+type PurchaseBillLineRow = typeof schema.purchaseBillLines.$inferSelect
+
+function mapRowsToPurchaseBillRecord(
+  bill: PurchaseBillRow,
+  lines: Array<PurchaseBillLineRow>,
+): PurchaseBillRecord {
+  return {
+    id: bill.id,
+    companyId: bill.companyId,
+    financialYearStart: bill.financialYearStart,
+    supplierId: bill.supplierId,
+    supplierBillNumber: bill.supplierBillNumber,
+    billDate: bill.billDate,
+    dueDate: bill.dueDate,
+    placeOfSupply: bill.placeOfSupply || '',
+    reverseCharge: bill.reverseCharge,
+    paymentStatus: bill.paymentStatus as PurchaseBillRecord['paymentStatus'],
+    taxMode: bill.taxMode as TaxMode,
+    narration: bill.narration || '',
+    freight: bill.freight || '0.00',
+    packing: bill.packing || '0.00',
+    roundOff: bill.roundOff || '0.00',
+    billDiscount: bill.billDiscount || '0.00',
+    godownName: bill.godownName ?? null,
+    poReference: bill.poReference || '',
+    transportMode: bill.transportMode || '',
+    vehicleNo: bill.vehicleNo || '',
+    lrNumber: bill.lrNumber || '',
+    challanRef: bill.challanRef || '',
+    partyNameSnapshot: bill.partyNameSnapshot || '',
+    partyGstinSnapshot: bill.partyGstinSnapshot ?? null,
+    partyPanSnapshot: bill.partyPanSnapshot || '',
+    partyBillingAddressSnapshot: bill.partyBillingAddressSnapshot || '',
+    partyShippingAddressSnapshot: bill.partyShippingAddressSnapshot || '',
+    partyStateCodeSnapshot: bill.partyStateCodeSnapshot || '',
+    partyPhoneSnapshot: bill.partyPhoneSnapshot || '',
+    partyEmailSnapshot: bill.partyEmailSnapshot || '',
+    taxableAmount: bill.taxableAmount,
+    totalGstAmount: bill.totalGstAmount,
+    totalAmount: bill.totalAmount,
+    outstandingAmount: bill.outstandingAmount,
+    ledgerEntryId: bill.ledgerEntryId,
+    createdAt: bill.createdAt,
+    lines: lines.map((line) => ({
+      id: line.id,
+      itemId: line.itemId,
+      description: line.description,
+      quantity: line.quantity,
+      unit: line.unit,
+      rate: line.rate,
+      gstRate: line.gstRate,
+      discountPercent: line.discountPercent || '0.00',
+      discountAmount: line.discountAmount || '0.00',
+      taxableAmount: line.taxableAmount,
+      gstAmount: line.gstAmount,
+      lineTotal: line.lineTotal,
+      godownName: line.godownName ?? null,
+    })),
+  }
+}
+
+export class DrizzlePurchaseBillRepository implements PurchaseBillRepository {
+  constructor(private readonly database: AppDatabase) {}
+
+  async findBySupplierBillNumber(input: {
+    companyId: string
+    supplierId: string
+    supplierBillNumber: string
+    financialYearStart: string
+  }) {
+    const bills = await this.database
+      .select()
+      .from(schema.purchaseBills)
+      .where(
+        and(
+          eq(schema.purchaseBills.companyId, input.companyId),
+          eq(schema.purchaseBills.supplierId, input.supplierId),
+          eq(schema.purchaseBills.supplierBillNumber, input.supplierBillNumber),
+          eq(schema.purchaseBills.financialYearStart, input.financialYearStart),
+        ),
+      )
+      .limit(1)
+
+    if (bills.length === 0) {
+      return null
+    }
+
+    const lines = await this.database
+      .select()
+      .from(schema.purchaseBillLines)
+      .where(eq(schema.purchaseBillLines.purchaseBillId, bills[0].id))
+
+    return mapRowsToPurchaseBillRecord(bills[0], lines)
+  }
+
+  async create(bill: PurchaseBillRecord) {
+    const [createdBill] = await this.database
+      .insert(schema.purchaseBills)
+      .values({
+        id: bill.id,
+        companyId: bill.companyId,
+        financialYearStart: bill.financialYearStart,
+        supplierId: bill.supplierId,
+        supplierBillNumber: bill.supplierBillNumber,
+        billDate: bill.billDate,
+        dueDate: bill.dueDate,
+        placeOfSupply: bill.placeOfSupply,
+        reverseCharge: bill.reverseCharge,
+        paymentStatus: bill.paymentStatus,
+        taxMode: bill.taxMode,
+        narration: bill.narration,
+        freight: bill.freight,
+        packing: bill.packing,
+        roundOff: bill.roundOff,
+        billDiscount: bill.billDiscount,
+        godownName: bill.godownName,
+        poReference: bill.poReference,
+        transportMode: bill.transportMode,
+        vehicleNo: bill.vehicleNo,
+        lrNumber: bill.lrNumber,
+        challanRef: bill.challanRef,
+        partyNameSnapshot: bill.partyNameSnapshot,
+        partyGstinSnapshot: bill.partyGstinSnapshot,
+        partyPanSnapshot: bill.partyPanSnapshot,
+        partyBillingAddressSnapshot: bill.partyBillingAddressSnapshot,
+        partyShippingAddressSnapshot: bill.partyShippingAddressSnapshot,
+        partyStateCodeSnapshot: bill.partyStateCodeSnapshot,
+        partyPhoneSnapshot: bill.partyPhoneSnapshot,
+        partyEmailSnapshot: bill.partyEmailSnapshot,
+        taxableAmount: bill.taxableAmount,
+        totalGstAmount: bill.totalGstAmount,
+        totalAmount: bill.totalAmount,
+        outstandingAmount: bill.outstandingAmount,
+        ledgerEntryId: bill.ledgerEntryId,
+        createdAt: bill.createdAt,
+      })
+      .returning()
+
+    const createdLines = await this.database
+      .insert(schema.purchaseBillLines)
+      .values(
+        bill.lines.map((line) => ({
+          id: line.id,
+          purchaseBillId: bill.id,
+          itemId: line.itemId,
+          description: line.description,
+          quantity: line.quantity,
+          unit: line.unit,
+          rate: line.rate,
+          gstRate: line.gstRate,
+          discountPercent: line.discountPercent,
+          discountAmount: line.discountAmount,
+          godownName: line.godownName,
+          taxableAmount: line.taxableAmount,
+          gstAmount: line.gstAmount,
+          lineTotal: line.lineTotal,
+        })),
+      )
+      .returning()
+
+    return mapRowsToPurchaseBillRecord(createdBill, createdLines)
+  }
+
+  async findById(id: string) {
+    return this.load(id, false)
+  }
+
+  /** Like findById, but row-locks the bill until the transaction ends. */
+  async lockById(id: string) {
+    return this.load(id, true)
+  }
+
+  private async load(id: string, lock: boolean) {
+    const query = this.database
+      .select()
+      .from(schema.purchaseBills)
+      .where(eq(schema.purchaseBills.id, id))
+      .limit(1)
+    const bills = await (lock ? query.for('update') : query)
+
+    if (bills.length === 0) {
+      return null
+    }
+
+    const lines = await this.database
+      .select()
+      .from(schema.purchaseBillLines)
+      .where(eq(schema.purchaseBillLines.purchaseBillId, bills[0].id))
+
+    return mapRowsToPurchaseBillRecord(bills[0], lines)
+  }
+
+  async save(bill: PurchaseBillRecord) {
+    await this.database
+      .update(schema.purchaseBills)
+      .set({
+        paymentStatus: bill.paymentStatus,
+        outstandingAmount: bill.outstandingAmount,
+      })
+      .where(eq(schema.purchaseBills.id, bill.id))
+
+    return bill
+  }
+
+  async listByCompanyId(companyId: string, options?: ListQueryOptions) {
+    const conditions = [eq(schema.purchaseBills.companyId, companyId)]
+    if (options?.partyId) {
+      conditions.push(eq(schema.purchaseBills.supplierId, options.partyId))
+    }
+    if (options?.paymentStatus) {
+      conditions.push(
+        eq(schema.purchaseBills.paymentStatus, options.paymentStatus),
+      )
+    }
+    const searchCondition = documentSearchCondition(
+      options?.search,
+      schema.purchaseBills.supplierBillNumber,
+      schema.purchaseBills.partyNameSnapshot,
+    )
+    if (searchCondition) {
+      conditions.push(searchCondition)
+    }
+    if (options?.startDate) {
+      conditions.push(gte(schema.purchaseBills.billDate, options.startDate))
+    }
+    if (options?.endDate) {
+      conditions.push(lte(schema.purchaseBills.billDate, options.endDate))
+    }
+
+    const cursor = parseListCursor(options?.cursor)
+    if (cursor) {
+      conditions.push(
+        keysetBeforeCursorCondition(
+          cursor,
+          schema.purchaseBills.billDate,
+          schema.purchaseBills.id,
+        ),
+      )
+    }
+
+    const limit = resolveListLimit(options?.limit)
+    let query = this.database
+      .select()
+      .from(schema.purchaseBills)
+      .where(and(...conditions))
+      .orderBy(
+        desc(schema.purchaseBills.billDate),
+        desc(schema.purchaseBills.id),
+      )
+      .$dynamic()
+
+    if (limit != null) {
+      query = query.limit(limit)
+    }
+
+    const bills = await query
+
+    if (bills.length === 0) {
+      return []
+    }
+
+    if (options?.includeLines === false) {
+      return bills.map((bill) => mapRowsToPurchaseBillRecord(bill, []))
+    }
+
+    const billIds = bills.map((bill) => bill.id)
+    const allLines = await this.database
+      .select()
+      .from(schema.purchaseBillLines)
+      .where(inArray(schema.purchaseBillLines.purchaseBillId, billIds))
+
+    const linesByBillId = new Map<string, Array<PurchaseBillLineRow>>()
+    for (const line of allLines) {
+      const group = linesByBillId.get(line.purchaseBillId) ?? []
+      group.push(line)
+      linesByBillId.set(line.purchaseBillId, group)
+    }
+
+    return bills.map((bill) =>
+      mapRowsToPurchaseBillRecord(bill, linesByBillId.get(bill.id) ?? []),
+    )
+  }
+}
+
+export function createPurchaseBillRepository(): PurchaseBillRepository {
+  const database = getDb()
+  if (!database) {
+    return new InMemoryPurchaseBillRepository()
+  }
+
+  return new DrizzlePurchaseBillRepository(database)
+}
+
+export const purchaseBillRepository = createPurchaseBillRepository()

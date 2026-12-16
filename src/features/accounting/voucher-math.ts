@@ -1,0 +1,296 @@
+import Decimal from 'decimal.js'
+
+import {
+  calculateGst,
+  calculateInclusiveGst,
+} from '#/features/gst/gst-calculator.ts'
+
+Decimal.set({ precision: 20, rounding: Decimal.ROUND_HALF_UP })
+
+export type SupplyRegion = 'local' | 'central'
+export type TaxMode = 'exclusive' | 'inclusive'
+
+export type VoucherLineDraft = {
+  key: string
+  itemId: string
+  itemName: string
+  hsnCode: string
+  gstRate: string
+  unit: string
+  uqc: string
+  quantity: string
+  rate: string
+  discountPercent: string
+  godownName: string
+}
+
+export type ComputedVoucherLine = VoucherLineDraft & {
+  grossAmount: string
+  discountAmount: string
+  taxableAmount: string
+  cgstAmount: string
+  sgstAmount: string
+  igstAmount: string
+  lineTotal: string
+}
+
+export type VoucherSundry = {
+  freight: string
+  packing: string
+  roundOff: string
+  billDiscount?: string
+}
+
+export type VoucherTotals = {
+  taxableAmount: string
+  cgstAmount: string
+  sgstAmount: string
+  igstAmount: string
+  totalGstAmount: string
+  sundryTotal: string
+  billDiscountAmount: string
+  grandTotal: string
+}
+
+function money(value: string) {
+  const parsed = Number(value)
+  return new Decimal(Number.isFinite(parsed) ? parsed : 0)
+}
+
+function format(value: Decimal) {
+  return value.toFixed(2)
+}
+
+export function isValidStateCode(code: string | null | undefined): boolean {
+  return /^[0-9]{2}$/.test((code ?? '').trim())
+}
+
+export function resolveStateCode(
+  ...candidates: Array<string | null | undefined>
+): string {
+  for (const candidate of candidates) {
+    const normalized = (candidate ?? '').trim()
+    if (isValidStateCode(normalized)) {
+      return normalized
+    }
+  }
+  return ''
+}
+
+export function resolvePlaceOfSupply(input: {
+  region: SupplyRegion
+  selectedPlaceOfSupply: string
+  partyStateCode: string
+  companyStateCode: string
+}): string {
+  const companyState = resolveStateCode(input.companyStateCode)
+  const partyState = resolveStateCode(input.partyStateCode, companyState)
+  const selected = resolveStateCode(input.selectedPlaceOfSupply)
+
+  if (input.region === 'local') {
+    return companyState
+  }
+
+  return selected || partyState || companyState
+}
+
+/** Supply type and place of supply that go together when a party is picked. */
+export function partySupplyDefaults(
+  partyStateCode: string,
+  companyStateCode: string,
+): { region: SupplyRegion; placeOfSupply: string } {
+  const companyState = resolveStateCode(companyStateCode)
+  const region: SupplyRegion =
+    resolveStateCode(partyStateCode, companyState) === companyState
+      ? 'local'
+      : 'central'
+  return {
+    region,
+    placeOfSupply: resolvePlaceOfSupply({
+      region,
+      selectedPlaceOfSupply: '',
+      partyStateCode,
+      companyStateCode,
+    }),
+  }
+}
+
+export function partyStateForRegion(
+  region: SupplyRegion,
+  partyStateCode: string,
+  companyStateCode: string,
+) {
+  if (region === 'local') {
+    return companyStateCode
+  }
+
+  return partyStateCode === companyStateCode ? '' : partyStateCode
+}
+
+export function computeVoucherLine(
+  line: VoucherLineDraft,
+  region: SupplyRegion,
+  partyStateCode: string,
+  taxMode: TaxMode = 'exclusive',
+  companyStateCode = '27',
+): ComputedVoucherLine {
+  const qty = money(line.quantity)
+  const rate = money(line.rate)
+  const discountPercent = money(line.discountPercent)
+  const gstRate = money(line.gstRate || '0')
+  const grossAmount = qty.mul(rate)
+  const discountAmount = grossAmount.mul(discountPercent).div(100)
+  const netAmount = Decimal.max(
+    grossAmount.minus(discountAmount),
+    new Decimal(0),
+  )
+
+  const supply = {
+    gstRate: line.gstRate || '0',
+    companyStateCode,
+    partyStateCode: partyStateForRegion(
+      region,
+      partyStateCode,
+      companyStateCode,
+    ),
+  }
+  // Same rule as the server: an inclusive price keeps taxable + GST equal to
+  // the price entered.
+  const gst =
+    taxMode === 'inclusive' && gstRate.gt(0)
+      ? calculateInclusiveGst({ inclusiveAmount: format(netAmount), ...supply })
+      : calculateGst({ taxableAmount: format(netAmount), ...supply })
+
+  return {
+    ...line,
+    grossAmount: format(grossAmount),
+    discountAmount: format(discountAmount),
+    taxableAmount: gst.taxableAmount,
+    cgstAmount: gst.cgstAmount,
+    sgstAmount: gst.sgstAmount,
+    igstAmount: gst.igstAmount,
+    lineTotal: taxMode === 'inclusive' ? format(netAmount) : gst.totalAmount,
+  }
+}
+
+export function computeVoucherTotals(
+  lines: Array<ComputedVoucherLine>,
+  sundry: VoucherSundry,
+  options: { reverseCharge?: boolean } = {},
+): VoucherTotals {
+  const taxableAmount = lines.reduce(
+    (sum, line) => sum.plus(money(line.taxableAmount)),
+    new Decimal(0),
+  )
+  const cgstAmount = lines.reduce(
+    (sum, line) => sum.plus(money(line.cgstAmount)),
+    new Decimal(0),
+  )
+  const sgstAmount = lines.reduce(
+    (sum, line) => sum.plus(money(line.sgstAmount)),
+    new Decimal(0),
+  )
+  const igstAmount = lines.reduce(
+    (sum, line) => sum.plus(money(line.igstAmount)),
+    new Decimal(0),
+  )
+  const totalGstAmount = cgstAmount.plus(sgstAmount).plus(igstAmount)
+  const billDiscountAmount = money(sundry.billDiscount ?? '0')
+  const sundryTotal = money(sundry.freight)
+    .plus(money(sundry.packing))
+    .plus(money(sundry.roundOff))
+    .minus(billDiscountAmount)
+  // Under reverse charge the supplier's bill carries no GST; we pay it ourselves.
+  const grandTotal = taxableAmount
+    .plus(options.reverseCharge ? 0 : totalGstAmount)
+    .plus(sundryTotal)
+
+  return {
+    taxableAmount: format(taxableAmount),
+    cgstAmount: format(cgstAmount),
+    sgstAmount: format(sgstAmount),
+    igstAmount: format(igstAmount),
+    totalGstAmount: format(totalGstAmount),
+    sundryTotal: format(sundryTotal),
+    billDiscountAmount: format(billDiscountAmount),
+    grandTotal: format(grandTotal),
+  }
+}
+
+export type BillDiscountMode = 'amount' | 'percent'
+
+/**
+ * The rupee bill discount for what was typed. A percentage is taken on the
+ * bill before freight, packing and round off, and is held between 0 and 100.
+ */
+export function resolveBillDiscount(
+  mode: BillDiscountMode,
+  input: string,
+  base: string,
+): string {
+  if (mode === 'amount') return input
+  const trimmed = input.trim()
+  if (!/^\d*\.?\d+$|^\d+\.$/.test(trimmed)) return '0.00'
+  const percent = Decimal.min(new Decimal(trimmed), 100)
+  return format(money(base).times(percent).div(100))
+}
+
+export function emptyVoucherLine(defaultGodown = ''): VoucherLineDraft {
+  return {
+    key: crypto.randomUUID(),
+    itemId: '',
+    itemName: '',
+    hsnCode: '',
+    gstRate: '0.00',
+    unit: '',
+    uqc: '',
+    quantity: '1',
+    rate: '0.00',
+    discountPercent: '0',
+    godownName: defaultGodown,
+  }
+}
+
+/**
+ * Puts a scanned item on the bill: one more of it when a line for the same
+ * item, unit and godown is already there, otherwise a new line of 1.
+ */
+export function addScannedItem(
+  lines: Array<VoucherLineDraft>,
+  scanned: Omit<VoucherLineDraft, 'key' | 'quantity' | 'discountPercent'>,
+): Array<VoucherLineDraft> {
+  const existing = lines.find(
+    (line) =>
+      line.itemId === scanned.itemId &&
+      line.unit === scanned.unit &&
+      line.godownName === scanned.godownName,
+  )
+  if (existing) {
+    return lines.map((line) =>
+      line === existing
+        ? {
+            ...line,
+            quantity: new Decimal(line.quantity || '0').plus(1).toString(),
+          }
+        : line,
+    )
+  }
+
+  const emptyIndex = lines.findIndex((line) => !line.itemId)
+  if (emptyIndex === -1) {
+    return [
+      ...lines,
+      { ...emptyVoucherLine(scanned.godownName), ...scanned, quantity: '1' },
+    ]
+  }
+  return lines.map((line, index) =>
+    index === emptyIndex ? { ...line, ...scanned, quantity: '1' } : line,
+  )
+}
+
+export function createEmptyVoucherLines(
+  count = 1,
+  defaultGodown = '',
+): Array<VoucherLineDraft> {
+  return Array.from({ length: count }, () => emptyVoucherLine(defaultGodown))
+}

@@ -1,0 +1,635 @@
+import { DomainError } from '#/lib/domain-error.ts'
+import Decimal from 'decimal.js'
+
+import { postLedgerEntry } from '#/features/accounting/posting-engine.ts'
+import { isExportSupply } from '#/features/gst/export-supply.ts'
+import {
+  calculateGst,
+  calculateInclusiveGst,
+} from '#/features/gst/gst-calculator.ts'
+import {
+  assertTaxInvoiceCompanyAddress,
+  assertTaxInvoicePartyAddress,
+  buildInvoicePartySnapshot,
+} from '#/features/gst/tax-invoice-compliance.ts'
+import { recordStockMovements } from '#/features/inventory/stock-movement-service.ts'
+
+import type { TaxMode } from '#/features/accounting/voucher-math.ts'
+import type { DashboardSummaryRepository } from '#/features/dashboard/dashboard-summary-service.ts'
+import { reverseSalesSummary } from '#/features/dashboard/dashboard-summary-service.ts'
+import type { LedgerPostingRepository } from '#/features/accounting/posting-engine.ts'
+import type {
+  RecordStockMovementInput,
+  StockBalanceRepository,
+  StockMovementRepository,
+} from '#/features/inventory/stock-movement-service.ts'
+import type { ItemRepository } from '#/features/inventory/item-service.ts'
+import type { PartyRepository } from '#/features/parties/party-service.ts'
+import type { InvoicePartySnapshot } from '#/features/gst/tax-invoice-compliance.ts'
+
+import type { ListQueryOptions } from '#/lib/list-query.ts'
+import type { CreditDebitNoteRepository } from '#/features/returns/credit-debit-note-service.ts'
+import type { EWayBillRepository } from '#/features/eway-bill/eway-bill-service.ts'
+
+export type PaymentMode = 'credit' | 'cash'
+export type PaymentStatus = 'Paid' | 'Part paid' | 'Pending'
+export type SalesInvoiceStatus = 'posted' | 'cancelled'
+
+export type SalesInvoiceLineInput = {
+  itemId: string
+  description: string
+  quantity: string
+  unit: string
+  rate: string
+  gstRate: string
+  discountPercent?: string
+  godownName?: string | null
+}
+
+export type PostSalesInvoiceInput = {
+  companyId: string
+  companyStateCode: string
+  companyGstin?: string | null
+  companyAddressLine1?: string
+  companyAddressLine2?: string
+  companyCity?: string
+  companyPincode?: string
+  customerId: string
+  customerStateCode: string
+  invoiceNumber: string
+  invoiceDate: string
+  placeOfSupply?: string
+  reverseCharge?: boolean
+  paymentMode: PaymentMode
+  taxMode?: TaxMode
+  narration?: string
+  freight?: string
+  packing?: string
+  roundOff?: string
+  billDiscount?: string
+  godownName?: string | null
+  dueDate?: string
+  poReference?: string
+  transportMode?: string
+  vehicleNo?: string
+  lrNumber?: string
+  challanRef?: string
+  salesAccountId: string
+  outputGstAccountId: string
+  receivableAccountId: string
+  cashAccountId: string
+  cogsAccountId?: string
+  stockAccountId?: string
+  lines: Array<SalesInvoiceLineInput>
+}
+
+export type SalesInvoiceLineRecord = SalesInvoiceLineInput & {
+  id: string
+  discountPercent: string
+  discountAmount: string
+  taxableAmount: string
+  gstAmount: string
+  lineTotal: string
+  godownName: string | null
+}
+
+export type SalesInvoiceRecord = {
+  id: string
+  companyId: string
+  customerId: string
+  invoiceNumber: string
+  invoiceDate: string
+  placeOfSupply: string
+  reverseCharge: boolean
+  paymentMode: PaymentMode
+  paymentStatus: PaymentStatus
+  taxMode: TaxMode
+  narration: string
+  freight: string
+  packing: string
+  roundOff: string
+  billDiscount: string
+  godownName: string | null
+  dueDate: string
+  poReference: string
+  transportMode: string
+  vehicleNo: string
+  lrNumber: string
+  challanRef: string
+  status: SalesInvoiceStatus
+  taxableAmount: string
+  totalGstAmount: string
+  totalAmount: string
+  outstandingAmount: string
+  ledgerEntryId: string
+  lines: Array<SalesInvoiceLineRecord>
+  createdAt: Date
+} & InvoicePartySnapshot
+
+export interface SalesInvoiceRepository {
+  create: (invoice: SalesInvoiceRecord) => Promise<SalesInvoiceRecord>
+  findById: (id: string) => Promise<SalesInvoiceRecord | null>
+  /** The invoice of the company with exactly this number, if any. */
+  findByNumber?: (
+    companyId: string,
+    invoiceNumber: string,
+  ) => Promise<SalesInvoiceRecord | null>
+  /** Row-locking read for read-modify-write inside a transaction. */
+  lockById?: (id: string) => Promise<SalesInvoiceRecord | null>
+  save: (invoice: SalesInvoiceRecord) => Promise<SalesInvoiceRecord>
+  listByCompanyId: (
+    companyId: string,
+    options?: ListQueryOptions,
+  ) => Promise<Array<SalesInvoiceRecord>>
+  /** Invoices of the company with these ids, with their lines. */
+  listByIds?: (
+    companyId: string,
+    ids: Array<string>,
+  ) => Promise<Array<SalesInvoiceRecord>>
+  sumOutstandingByCustomer?: (
+    companyId: string,
+    customerId: string,
+  ) => Promise<string>
+}
+
+export type SalesInvoiceDependencies = {
+  invoices: SalesInvoiceRepository
+  posting: LedgerPostingRepository
+  stock: StockMovementRepository & StockBalanceRepository
+  items: ItemRepository
+  parties: PartyRepository
+}
+
+export type CancelSalesInvoiceDependencies = SalesInvoiceDependencies & {
+  dashboard?: DashboardSummaryRepository
+}
+
+export type CancelSalesInvoiceInput = {
+  companyId: string
+  invoiceId: string
+}
+
+export class CreditLimitExceededError extends DomainError {
+  constructor(customerName: string, limit: string, projected: string) {
+    super(
+      `Credit limit exceeded for ${customerName}: limit ${limit}, projected outstanding ${projected}`,
+    )
+    this.name = 'CreditLimitExceededError'
+  }
+}
+
+async function projectedCustomerOutstanding(
+  invoices: SalesInvoiceRepository,
+  companyId: string,
+  customerId: string,
+  additional: Decimal,
+) {
+  if (invoices.sumOutstandingByCustomer) {
+    const current = await invoices.sumOutstandingByCustomer(
+      companyId,
+      customerId,
+    )
+    return money(current).plus(additional)
+  }
+
+  const existing = await invoices.listByCompanyId(companyId, {
+    partyId: customerId,
+    includeLines: false,
+  })
+  const current = existing
+    .filter(
+      (invoice) =>
+        invoice.status !== 'cancelled' && invoice.paymentMode === 'credit',
+    )
+    .reduce(
+      (sum, invoice) => sum.plus(invoice.outstandingAmount),
+      new Decimal(0),
+    )
+
+  return current.plus(additional)
+}
+
+Decimal.set({ precision: 20, rounding: Decimal.ROUND_HALF_UP })
+
+function money(value: string) {
+  return new Decimal(value || '0')
+}
+
+function formatMoney(value: Decimal) {
+  return value.toFixed(2)
+}
+
+export async function postSalesInvoice(
+  deps: SalesInvoiceDependencies,
+  input: PostSalesInvoiceInput,
+): Promise<SalesInvoiceRecord> {
+  const taxMode = input.taxMode ?? 'exclusive'
+  // An explicitly blank GSTIN means the company is unregistered and must not
+  // collect GST; undefined keeps legacy callers on the registered path.
+  // Exports are billed without GST (under bond or LUT).
+  const isExport = isExportSupply(
+    input.placeOfSupply ?? input.customerStateCode,
+  )
+  const chargesGst =
+    !isExport &&
+    (input.companyGstin === undefined || Boolean(input.companyGstin?.trim()))
+  let taxableTotal = new Decimal(0)
+  let gstTotal = new Decimal(0)
+  let cogsTotal = new Decimal(0)
+
+  const lines: Array<SalesInvoiceLineRecord> = input.lines.map((line) => {
+    const discountPercent = money(line.discountPercent ?? '0')
+    const gross = money(line.quantity).mul(money(line.rate))
+    const discountAmount = gross.mul(discountPercent).div(100)
+    const net = Decimal.max(gross.minus(discountAmount), new Decimal(0))
+    const lineGstRate = chargesGst ? line.gstRate : '0.00'
+    const gstRate = money(lineGstRate)
+
+    const supply = {
+      gstRate: lineGstRate,
+      companyStateCode: input.companyStateCode,
+      partyStateCode: input.customerStateCode,
+    }
+    // An inclusive price keeps taxable + GST equal to the price entered.
+    const gst =
+      taxMode === 'inclusive' && gstRate.gt(0)
+        ? calculateInclusiveGst({
+            inclusiveAmount: formatMoney(net),
+            ...supply,
+          })
+        : calculateGst({ taxableAmount: formatMoney(net), ...supply })
+
+    taxableTotal = taxableTotal.plus(money(gst.taxableAmount))
+    gstTotal = gstTotal.plus(money(gst.totalGstAmount))
+
+    return {
+      ...line,
+      gstRate: lineGstRate,
+      id: crypto.randomUUID(),
+      discountPercent: formatMoney(discountPercent),
+      discountAmount: formatMoney(discountAmount),
+      taxableAmount: gst.taxableAmount,
+      gstAmount: gst.totalGstAmount,
+      lineTotal: taxMode === 'inclusive' ? formatMoney(net) : gst.totalAmount,
+      godownName: line.godownName ?? input.godownName ?? null,
+    }
+  })
+
+  const freight = money(input.freight ?? '0')
+  const packing = money(input.packing ?? '0')
+  const roundOff = money(input.roundOff ?? '0')
+  const billDiscount = money(input.billDiscount ?? '0')
+  const sundryNet = freight.plus(packing).plus(roundOff).minus(billDiscount)
+  const totalAmount = taxableTotal.plus(gstTotal).plus(sundryNet)
+  const invoiceId = crypto.randomUUID()
+  const isCash = input.paymentMode === 'cash'
+
+  assertTaxInvoiceCompanyAddress({
+    gstin: input.companyGstin ?? null,
+    addressLine1: input.companyAddressLine1,
+    addressLine2: input.companyAddressLine2,
+    city: input.companyCity,
+    pincode: input.companyPincode,
+  })
+
+  const customer = await deps.parties.findById(input.customerId)
+  if (!customer) {
+    throw new Error(`Customer not found: ${input.customerId}`)
+  }
+
+  if (
+    isExport &&
+    (!isExportSupply(customer.stateCode) || customer.gstin?.trim())
+  ) {
+    throw new ExportCustomerError()
+  }
+
+  const partySnapshot = buildInvoicePartySnapshot(customer)
+  assertTaxInvoicePartyAddress({
+    partyName: customer.name,
+    partyGstin: customer.gstin,
+    billingAddress: partySnapshot.partyBillingAddressSnapshot,
+    invoiceTotal: formatMoney(totalAmount),
+  })
+
+  if (!isCash) {
+    if (customer.creditLimit) {
+      const limit = new Decimal(customer.creditLimit)
+      if (limit.gt(0)) {
+        const projected = await projectedCustomerOutstanding(
+          deps.invoices,
+          input.companyId,
+          input.customerId,
+          totalAmount,
+        )
+        if (projected.gt(limit)) {
+          throw new CreditLimitExceededError(
+            customer.name,
+            limit.toFixed(2),
+            projected.toFixed(2),
+          )
+        }
+      }
+    }
+  }
+
+  const settlementAccountId = isCash
+    ? input.cashAccountId
+    : input.receivableAccountId
+
+  const ledgerLines = [
+    {
+      ledgerAccountId: settlementAccountId,
+      debit: formatMoney(totalAmount),
+      credit: '0.00',
+    },
+    {
+      ledgerAccountId: input.salesAccountId,
+      debit: '0.00',
+      credit: formatMoney(taxableTotal.plus(sundryNet)),
+    },
+  ]
+
+  if (gstTotal.gt(0)) {
+    ledgerLines.push({
+      ledgerAccountId: input.outputGstAccountId,
+      debit: '0.00',
+      credit: formatMoney(gstTotal),
+    })
+  }
+
+  // Each item is read once per invoice; on Neon every read is a round trip.
+  const itemLookups = new Map<string, ReturnType<ItemRepository['findById']>>()
+  const findItem = (itemId: string) => {
+    const lookup = itemLookups.get(itemId) ?? deps.items.findById(itemId)
+    itemLookups.set(itemId, lookup)
+    return lookup
+  }
+
+  const stockLines: Array<RecordStockMovementInput> = []
+  for (const line of lines) {
+    const item = await findItem(line.itemId)
+    if (item && !item.tracksInventory) {
+      continue
+    }
+
+    stockLines.push({
+      companyId: input.companyId,
+      itemId: line.itemId,
+      itemName: item?.name ?? line.description,
+      movementType: 'sale_out',
+      quantity: line.quantity,
+      unit: line.unit,
+      referenceType: 'sales_invoice',
+      referenceId: invoiceId,
+      occurredOn: input.invoiceDate,
+      godownName: line.godownName,
+    })
+  }
+  for (const movement of await recordStockMovements(
+    deps.stock,
+    deps.stock,
+    stockLines,
+  )) {
+    cogsTotal = cogsTotal.plus(money(movement.value))
+  }
+
+  if (input.cogsAccountId && input.stockAccountId && cogsTotal.gt(0)) {
+    ledgerLines.push(
+      {
+        ledgerAccountId: input.cogsAccountId,
+        debit: formatMoney(cogsTotal),
+        credit: '0.00',
+      },
+      {
+        ledgerAccountId: input.stockAccountId,
+        debit: '0.00',
+        credit: formatMoney(cogsTotal),
+      },
+    )
+  }
+
+  const ledgerEntry = await postLedgerEntry(deps.posting, {
+    companyId: input.companyId,
+    entryDate: input.invoiceDate,
+    narration:
+      input.narration?.trim() || `Sales invoice ${input.invoiceNumber}`,
+    voucherType: 'sales',
+    lines: ledgerLines,
+  })
+
+  const invoice: SalesInvoiceRecord = {
+    id: invoiceId,
+    companyId: input.companyId,
+    customerId: input.customerId,
+    invoiceNumber: input.invoiceNumber,
+    invoiceDate: input.invoiceDate,
+    placeOfSupply: input.placeOfSupply ?? input.customerStateCode,
+    reverseCharge: input.reverseCharge ?? false,
+    paymentMode: input.paymentMode,
+    paymentStatus: isCash ? 'Paid' : 'Pending',
+    taxMode,
+    narration: input.narration?.trim() || '',
+    freight: formatMoney(freight),
+    packing: formatMoney(packing),
+    roundOff: formatMoney(roundOff),
+    billDiscount: formatMoney(billDiscount),
+    godownName: input.godownName ?? null,
+    dueDate: input.dueDate?.trim() || input.invoiceDate,
+    poReference: input.poReference?.trim() || '',
+    transportMode: input.transportMode?.trim() || '',
+    vehicleNo: input.vehicleNo?.trim() || '',
+    lrNumber: input.lrNumber?.trim() || '',
+    challanRef: input.challanRef?.trim() || '',
+    status: 'posted',
+    ...partySnapshot,
+    taxableAmount: formatMoney(taxableTotal),
+    totalGstAmount: formatMoney(gstTotal),
+    totalAmount: formatMoney(totalAmount),
+    outstandingAmount: isCash ? '0.00' : formatMoney(totalAmount),
+    ledgerEntryId: ledgerEntry.id,
+    lines,
+    createdAt: new Date(),
+  }
+
+  return deps.invoices.create(invoice)
+}
+
+export class InvoiceNotFoundError extends DomainError {
+  constructor(invoiceId: string) {
+    super(`Sales invoice not found: ${invoiceId}`)
+    this.name = 'InvoiceNotFoundError'
+  }
+}
+
+export class InvoiceCompanyMismatchError extends DomainError {
+  constructor(invoiceId: string, companyId: string) {
+    super(`Sales invoice ${invoiceId} does not belong to company ${companyId}`)
+    this.name = 'InvoiceCompanyMismatchError'
+  }
+}
+
+export class InvoiceAlreadyCancelledError extends DomainError {
+  constructor(invoiceNumber: string) {
+    super(`Sales invoice ${invoiceNumber} is already cancelled`)
+    this.name = 'InvoiceAlreadyCancelledError'
+  }
+}
+
+export class ExportCustomerError extends DomainError {
+  constructor() {
+    super(
+      'Only a customer outside India, without a GSTIN, can be billed as an export.',
+    )
+    this.name = 'ExportCustomerError'
+  }
+}
+
+export class InvoiceNotEditableError extends DomainError {
+  constructor(
+    message = 'This invoice has a payment or return against it, so it cannot be edited.',
+  ) {
+    super(message)
+    this.name = 'InvoiceNotEditableError'
+  }
+}
+
+/**
+ * Editing cancels the invoice and posts a new one. Money or goods already
+ * recorded against it would be left pointing at a cancelled document. A
+ * cancelled or foreign invoice is refused by the cancellation itself.
+ */
+export async function assertInvoiceEditable(
+  deps: {
+    invoices: SalesInvoiceRepository
+    creditDebitNotes: Pick<CreditDebitNoteRepository, 'listByReference'>
+    eWayBills?: Pick<EWayBillRepository, 'findBySource'>
+  },
+  input: CancelSalesInvoiceInput,
+) {
+  const invoice = deps.invoices.lockById
+    ? await deps.invoices.lockById(input.invoiceId)
+    : await deps.invoices.findById(input.invoiceId)
+  if (!invoice || invoice.companyId !== input.companyId) return
+
+  const notes = await deps.creditDebitNotes.listByReference(
+    input.companyId,
+    input.invoiceId,
+  )
+  const paid =
+    invoice.paymentMode === 'credit' &&
+    !money(invoice.outstandingAmount).eq(money(invoice.totalAmount))
+  if (paid || notes.length > 0) throw new InvoiceNotEditableError()
+
+  // The portal's bill cites the old invoice number.
+  const eWayBill = await deps.eWayBills?.findBySource(input.companyId, {
+    kind: 'invoice',
+    id: input.invoiceId,
+  })
+  if (eWayBill) {
+    throw new InvoiceNotEditableError(
+      'Remove the e-way bill recorded against this invoice before editing it.',
+    )
+  }
+}
+
+export async function cancelSalesInvoice(
+  deps: CancelSalesInvoiceDependencies,
+  input: CancelSalesInvoiceInput,
+): Promise<SalesInvoiceRecord> {
+  const invoice = deps.invoices.lockById
+    ? await deps.invoices.lockById(input.invoiceId)
+    : await deps.invoices.findById(input.invoiceId)
+
+  if (!invoice) {
+    throw new InvoiceNotFoundError(input.invoiceId)
+  }
+
+  if (invoice.companyId !== input.companyId) {
+    throw new InvoiceCompanyMismatchError(input.invoiceId, input.companyId)
+  }
+
+  if (invoice.status === 'cancelled') {
+    throw new InvoiceAlreadyCancelledError(invoice.invoiceNumber)
+  }
+
+  const originalEntry = deps.posting.findById
+    ? await deps.posting.findById(invoice.ledgerEntryId)
+    : (await deps.posting.listByCompanyId(invoice.companyId)).find(
+        (entry) => entry.id === invoice.ledgerEntryId,
+      )
+
+  if (!originalEntry) {
+    throw new Error(
+      `Ledger entry not found for sales invoice ${invoice.invoiceNumber}`,
+    )
+  }
+
+  await postLedgerEntry(deps.posting, {
+    companyId: invoice.companyId,
+    entryDate: invoice.invoiceDate,
+    narration: `Cancellation of sales invoice ${invoice.invoiceNumber}`,
+    voucherType: 'sales',
+    lines: originalEntry.lines.map((line) => ({
+      ledgerAccountId: line.ledgerAccountId,
+      debit: line.credit,
+      credit: line.debit,
+    })),
+  })
+
+  // The reversal above restores COGS at the cost the sale removed, so stock
+  // must come back at that same cost, not at today's average. A sale with no
+  // recorded cost (before values were tracked) comes back at the average.
+  const saleMovements = await deps.stock.listByReference(
+    invoice.companyId,
+    'sales_invoice',
+    invoice.id,
+  )
+
+  const returnLines: Array<RecordStockMovementInput> = []
+  for (const line of invoice.lines) {
+    const item = await deps.items.findById(line.itemId)
+    if (item && !item.tracksInventory) {
+      continue
+    }
+
+    const saleIndex = saleMovements.findIndex(
+      (movement) => movement.itemId === line.itemId,
+    )
+    const saleMovement =
+      saleIndex === -1 ? null : saleMovements.splice(saleIndex, 1)[0]
+
+    returnLines.push({
+      companyId: invoice.companyId,
+      itemId: line.itemId,
+      movementType: 'sales_return_in',
+      quantity: line.quantity,
+      unit: line.unit,
+      referenceType: 'sales_invoice_cancel',
+      referenceId: invoice.id,
+      occurredOn: invoice.invoiceDate,
+      godownName: line.godownName,
+      value:
+        saleMovement && money(saleMovement.value).gt(0)
+          ? saleMovement.value
+          : undefined,
+    })
+  }
+  await recordStockMovements(deps.stock, deps.stock, returnLines)
+
+  if (deps.dashboard) {
+    const stockOutQuantity = invoice.lines
+      .reduce((sum, line) => sum + Number(line.quantity), 0)
+      .toFixed(0)
+
+    await reverseSalesSummary(deps.dashboard, {
+      companyId: invoice.companyId,
+      summaryDate: invoice.invoiceDate,
+      salesAmount: invoice.totalAmount,
+      receivableAmount: invoice.outstandingAmount,
+      stockOutQuantity,
+    })
+  }
+
+  return deps.invoices.save({ ...invoice, status: 'cancelled' })
+}
