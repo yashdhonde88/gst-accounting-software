@@ -16,6 +16,7 @@ export default [
   },
   {
     ignores: [
+      '.vercel/**',
       'eslint.config.js',
       'prettier.config.js',
       'packages/api-client/vitest.config.ts',

@@ -7,17 +7,25 @@ import viteReact, { reactCompilerPreset } from '@vitejs/plugin-react'
 import babel from '@rolldown/plugin-babel'
 import tailwindcss from '@tailwindcss/vite'
 import { cloudflare } from '@cloudflare/vite-plugin'
+import { nitro } from 'nitro/vite'
 import { sentryTanstackStart } from '@sentry/tanstackstart-react/vite'
 import neon from './neon-vite-plugin.ts'
+
+const isVercel = Boolean(
+  process.env.VERCEL || process.env.DEPLOY_TARGET === 'vercel',
+)
 
 const config = defineConfig({
   resolve: { tsconfigPaths: true },
   plugins: [
     devtools(),
-    cloudflare({ viteEnvironment: { name: 'ssr' } }),
+    ...(isVercel ? [] : [cloudflare({ viteEnvironment: { name: 'ssr' } })]),
     neon,
     tailwindcss(),
-    tanstackStart(),
+    tanstackStart(
+      isVercel ? { server: { entry: 'server.vercel.ts' } } : undefined,
+    ),
+    ...(isVercel ? [nitro({ preset: 'vercel' })] : []),
     viteReact(),
     babel({ presets: [reactCompilerPreset()] }),
     // Sentry must be the last plugin. Source map upload only happens when
