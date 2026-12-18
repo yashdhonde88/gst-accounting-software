@@ -47,6 +47,8 @@ import { Route as GuidesSlugRouteImport } from './routes/guides/$slug'
 import { Route as HelpIndexRouteImport } from './routes/help/index'
 import { Route as HelpSlugRouteImport } from './routes/help/$slug'
 import { Route as ITokenRouteImport } from './routes/i.$token'
+import { Route as SuperAdminIndexRouteImport } from './routes/super-admin/index'
+import { Route as SuperAdminLoginRouteImport } from './routes/super-admin/login'
 import { Route as ToolsIndexRouteImport } from './routes/tools/index'
 import { Route as ToolsEInvoiceEWayBillCheckerRouteImport } from './routes/tools/e-invoice-e-way-bill-checker'
 import { Route as ToolsGstDueDatesRouteImport } from './routes/tools/gst-due-dates'
@@ -270,6 +272,16 @@ const ITokenRoute = ITokenRouteImport.update({
   path: '/i/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SuperAdminIndexRoute = SuperAdminIndexRouteImport.update({
+  id: '/super-admin/',
+  path: '/super-admin/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SuperAdminLoginRoute = SuperAdminLoginRouteImport.update({
+  id: '/super-admin/login',
+  path: '/super-admin/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ToolsIndexRoute = ToolsIndexRouteImport.update({
   id: '/tools/',
   path: '/tools/',
@@ -462,6 +474,7 @@ export interface FileRoutesByFullPath {
   '/guides/$slug': typeof GuidesSlugRoute
   '/help/$slug': typeof HelpSlugRoute
   '/i/$token': typeof ITokenRoute
+  '/super-admin/login': typeof SuperAdminLoginRoute
   '/tools/e-invoice-e-way-bill-checker': typeof ToolsEInvoiceEWayBillCheckerRoute
   '/tools/gst-due-dates': typeof ToolsGstDueDatesRoute
   '/tools/gst-invoice-generator': typeof ToolsGstInvoiceGeneratorRoute
@@ -471,6 +484,7 @@ export interface FileRoutesByFullPath {
   '/gst-billing-software-for/': typeof GstBillingSoftwareForIndexRoute
   '/guides/': typeof GuidesIndexRoute
   '/help/': typeof HelpIndexRoute
+  '/super-admin/': typeof SuperAdminIndexRoute
   '/tools/': typeof ToolsIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
@@ -530,6 +544,7 @@ export interface FileRoutesByTo {
   '/guides/$slug': typeof GuidesSlugRoute
   '/help/$slug': typeof HelpSlugRoute
   '/i/$token': typeof ITokenRoute
+  '/super-admin/login': typeof SuperAdminLoginRoute
   '/tools/e-invoice-e-way-bill-checker': typeof ToolsEInvoiceEWayBillCheckerRoute
   '/tools/gst-due-dates': typeof ToolsGstDueDatesRoute
   '/tools/gst-invoice-generator': typeof ToolsGstInvoiceGeneratorRoute
@@ -539,6 +554,7 @@ export interface FileRoutesByTo {
   '/gst-billing-software-for': typeof GstBillingSoftwareForIndexRoute
   '/guides': typeof GuidesIndexRoute
   '/help': typeof HelpIndexRoute
+  '/super-admin': typeof SuperAdminIndexRoute
   '/tools': typeof ToolsIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
@@ -601,6 +617,7 @@ export interface FileRoutesById {
   '/guides/$slug': typeof GuidesSlugRoute
   '/help/$slug': typeof HelpSlugRoute
   '/i/$token': typeof ITokenRoute
+  '/super-admin/login': typeof SuperAdminLoginRoute
   '/tools/e-invoice-e-way-bill-checker': typeof ToolsEInvoiceEWayBillCheckerRoute
   '/tools/gst-due-dates': typeof ToolsGstDueDatesRoute
   '/tools/gst-invoice-generator': typeof ToolsGstInvoiceGeneratorRoute
@@ -610,6 +627,7 @@ export interface FileRoutesById {
   '/gst-billing-software-for/': typeof GstBillingSoftwareForIndexRoute
   '/guides/': typeof GuidesIndexRoute
   '/help/': typeof HelpIndexRoute
+  '/super-admin/': typeof SuperAdminIndexRoute
   '/tools/': typeof ToolsIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
@@ -673,6 +691,7 @@ export interface FileRouteTypes {
     | '/guides/$slug'
     | '/help/$slug'
     | '/i/$token'
+    | '/super-admin/login'
     | '/tools/e-invoice-e-way-bill-checker'
     | '/tools/gst-due-dates'
     | '/tools/gst-invoice-generator'
@@ -682,6 +701,7 @@ export interface FileRouteTypes {
     | '/gst-billing-software-for/'
     | '/guides/'
     | '/help/'
+    | '/super-admin/'
     | '/tools/'
     | '/api/auth/$'
     | '/api/trpc/$'
@@ -741,6 +761,7 @@ export interface FileRouteTypes {
     | '/guides/$slug'
     | '/help/$slug'
     | '/i/$token'
+    | '/super-admin/login'
     | '/tools/e-invoice-e-way-bill-checker'
     | '/tools/gst-due-dates'
     | '/tools/gst-invoice-generator'
@@ -750,6 +771,7 @@ export interface FileRouteTypes {
     | '/gst-billing-software-for'
     | '/guides'
     | '/help'
+    | '/super-admin'
     | '/tools'
     | '/api/auth/$'
     | '/api/trpc/$'
@@ -811,6 +833,7 @@ export interface FileRouteTypes {
     | '/guides/$slug'
     | '/help/$slug'
     | '/i/$token'
+    | '/super-admin/login'
     | '/tools/e-invoice-e-way-bill-checker'
     | '/tools/gst-due-dates'
     | '/tools/gst-invoice-generator'
@@ -820,6 +843,7 @@ export interface FileRouteTypes {
     | '/gst-billing-software-for/'
     | '/guides/'
     | '/help/'
+    | '/super-admin/'
     | '/tools/'
     | '/api/auth/$'
     | '/api/trpc/$'
@@ -867,6 +891,7 @@ export interface RootRouteChildren {
   GuidesSlugRoute: typeof GuidesSlugRoute
   HelpSlugRoute: typeof HelpSlugRoute
   ITokenRoute: typeof ITokenRoute
+  SuperAdminLoginRoute: typeof SuperAdminLoginRoute
   ToolsEInvoiceEWayBillCheckerRoute: typeof ToolsEInvoiceEWayBillCheckerRoute
   ToolsGstDueDatesRoute: typeof ToolsGstDueDatesRoute
   ToolsGstInvoiceGeneratorRoute: typeof ToolsGstInvoiceGeneratorRoute
@@ -876,6 +901,7 @@ export interface RootRouteChildren {
   GstBillingSoftwareForIndexRoute: typeof GstBillingSoftwareForIndexRoute
   GuidesIndexRoute: typeof GuidesIndexRoute
   HelpIndexRoute: typeof HelpIndexRoute
+  SuperAdminIndexRoute: typeof SuperAdminIndexRoute
   ToolsIndexRoute: typeof ToolsIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiTrpcSplatRoute: typeof ApiTrpcSplatRoute
@@ -1151,6 +1177,20 @@ declare module '@tanstack/react-router' {
       path: '/i/$token'
       fullPath: '/i/$token'
       preLoaderRoute: typeof ITokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/super-admin/': {
+      id: '/super-admin/'
+      path: '/super-admin'
+      fullPath: '/super-admin/'
+      preLoaderRoute: typeof SuperAdminIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/super-admin/login': {
+      id: '/super-admin/login'
+      path: '/super-admin/login'
+      fullPath: '/super-admin/login'
+      preLoaderRoute: typeof SuperAdminLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tools/': {
@@ -1489,6 +1529,7 @@ const rootRouteChildren: RootRouteChildren = {
   GuidesSlugRoute: GuidesSlugRoute,
   HelpSlugRoute: HelpSlugRoute,
   ITokenRoute: ITokenRoute,
+  SuperAdminLoginRoute: SuperAdminLoginRoute,
   ToolsEInvoiceEWayBillCheckerRoute: ToolsEInvoiceEWayBillCheckerRoute,
   ToolsGstDueDatesRoute: ToolsGstDueDatesRoute,
   ToolsGstInvoiceGeneratorRoute: ToolsGstInvoiceGeneratorRoute,
@@ -1498,6 +1539,7 @@ const rootRouteChildren: RootRouteChildren = {
   GstBillingSoftwareForIndexRoute: GstBillingSoftwareForIndexRoute,
   GuidesIndexRoute: GuidesIndexRoute,
   HelpIndexRoute: HelpIndexRoute,
+  SuperAdminIndexRoute: SuperAdminIndexRoute,
   ToolsIndexRoute: ToolsIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiTrpcSplatRoute: ApiTrpcSplatRoute,

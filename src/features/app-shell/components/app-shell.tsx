@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import * as React from 'react'
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import {
@@ -64,6 +64,7 @@ import { clearAppAccess } from '#/features/app-shell/app-access.ts'
 import { useQuickActionShortcuts } from '#/features/app-shell/components/quick-actions.tsx'
 import { HelpMenu } from '#/features/support/components/help-menu.tsx'
 import { useAskAiShortcut } from '#/features/assistant/components/use-ask-ai-shortcut.ts'
+import { useTRPC } from '#/integrations/trpc/react.ts'
 import { authClient } from '#/lib/auth-client.ts'
 
 function NavItemButton({
@@ -158,7 +159,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   })
+  const trpc = useTRPC()
   const { data: session, isPending: isSessionPending } = authClient.useSession()
+  const superAdminStatusQuery = useQuery({
+    ...trpc.superAdmin.status.queryOptions(),
+    enabled: Boolean(session?.user),
+    retry: false,
+  })
+  const isSuperAdmin = Boolean(superAdminStatusQuery.data?.isSuperAdmin)
   const lastSessionRef = React.useRef(session)
   if (session) {
     lastSessionRef.current = session
@@ -316,6 +324,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         <Link to="/app/settings">Account</Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem>Billing</DropdownMenuItem>
+                      {isSuperAdmin ? (
+                        <DropdownMenuItem asChild>
+                          <Link to="/super-admin">Super Admin</Link>
+                        </DropdownMenuItem>
+                      ) : null}
                     </DropdownMenuGroup>
                     <DropdownMenuSeparator />
                     <DropdownMenuGroup>

@@ -105,6 +105,13 @@ export function LoginForm() {
         <AuthFooterText>
           <Link
             className="font-medium text-foreground underline-offset-4 hover:underline"
+            to="/super-admin/login"
+          >
+            Super Admin
+          </Link>
+          {' · '}
+          <Link
+            className="font-medium text-foreground underline-offset-4 hover:underline"
             to="/privacy"
           >
             Privacy

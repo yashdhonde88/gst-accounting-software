@@ -13,6 +13,10 @@ built. Never include customer names, balances or other real data.
 
 ## [Unreleased]
 
+### Added
+
+- Added a Super Admin login page and management console to view logged-in users, inspect user accounts and company roles, create or edit accounts, reset passwords, force sign-out active sessions, and delete users.
+
 ### Changed
 
 - Renamed the product display name to BRH Books across the web app, emails, and mobile app.

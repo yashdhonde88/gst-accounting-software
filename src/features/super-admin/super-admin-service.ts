@@ -1,0 +1,337 @@
+import {
+  isSuperAdminEmail,
+  parseSuperAdminEmails,
+} from '#/features/super-admin/super-admin-auth.ts'
+import { DomainError } from '#/lib/domain-error.ts'
+
+import type {
+  StoredUserRecord,
+  SuperAdminStore,
+} from '#/features/super-admin/super-admin-store.ts'
+
+export class UserNotFoundError extends DomainError {
+  constructor(userId: string) {
+    super(`User not found: ${userId}`)
+    this.name = 'UserNotFoundError'
+  }
+}
+
+export class SessionNotFoundError extends DomainError {
+  constructor(sessionId: string) {
+    super(`Session not found: ${sessionId}`)
+    this.name = 'SessionNotFoundError'
+  }
+}
+
+export class DuplicateUserEmailError extends DomainError {
+  constructor(email: string) {
+    super(`An account with email ${email} already exists`)
+    this.name = 'DuplicateUserEmailError'
+  }
+}
+
+export class SuperAdminActionError extends DomainError {
+  constructor(message: string) {
+    super(message)
+    this.name = 'SuperAdminActionError'
+  }
+}
+
+export type SuperAdminCompanyMembershipView = {
+  companyId: string
+  tradeName: string
+  legalName: string
+  role: string
+}
+
+export type SuperAdminUserView = StoredUserRecord & {
+  hasPasswordAccount: boolean
+  providers: Array<string>
+  activeSessionCount: number
+  lastSessionAt: Date | null
+  isSuperAdmin: boolean
+  companies: Array<SuperAdminCompanyMembershipView>
+}
+
+export type SuperAdminSessionView = {
+  id: string
+  userId: string
+  userName: string
+  userEmail: string
+  ipAddress: string | null
+  userAgent: string | null
+  createdAt: Date
+  updatedAt: Date
+  expiresAt: Date
+}
+
+export type SuperAdminDashboardData = {
+  stats: {
+    totalUsers: number
+    verifiedUsers: number
+    activeSessions: number
+    totalCompanies: number
+  }
+  users: Array<SuperAdminUserView>
+  activeSessions: Array<SuperAdminSessionView>
+}
+
+type PasswordHasher = {
+  hashPassword: (password: string) => Promise<string>
+}
+
+function normalizeEmail(email: string) {
+  return email.trim().toLowerCase()
+}
+
+export async function getSuperAdminDashboard(
+  store: SuperAdminStore,
+  options: {
+    now?: Date
+    superAdminEmails?: Set<string>
+  } = {},
+): Promise<SuperAdminDashboardData> {
+  const now = options.now ?? new Date()
+  const allowlist = options.superAdminEmails ?? parseSuperAdminEmails()
+  const snapshot = await store.getSnapshot()
+
+  const userById = new Map(snapshot.users.map((u) => [u.id, u]))
+  const companyById = new Map(snapshot.companies.map((c) => [c.id, c]))
+
+  const providersByUser = new Map<string, Set<string>>()
+  for (const account of snapshot.accounts) {
+    const existing = providersByUser.get(account.userId) ?? new Set<string>()
+    existing.add(account.providerId)
+    providersByUser.set(account.userId, existing)
+  }
+
+  const activeSessionCounts = new Map<string, number>()
+  const lastSessionByUser = new Map<string, Date>()
+  const activeSessions: Array<SuperAdminSessionView> = []
+
+  for (const sess of snapshot.sessions) {
+    const prevLast = lastSessionByUser.get(sess.userId)
+    if (!prevLast || sess.updatedAt.getTime() > prevLast.getTime()) {
+      lastSessionByUser.set(sess.userId, sess.updatedAt)
+    }
+
+    if (sess.expiresAt.getTime() > now.getTime()) {
+      activeSessionCounts.set(
+        sess.userId,
+        (activeSessionCounts.get(sess.userId) ?? 0) + 1,
+      )
+      const owner = userById.get(sess.userId)
+      if (owner) {
+        activeSessions.push({
+          ...sess,
+          userName: owner.name,
+          userEmail: owner.email,
+        })
+      }
+    }
+  }
+
+  const companiesByUser = new Map<
+    string,
+    Array<SuperAdminCompanyMembershipView>
+  >()
+  for (const membership of snapshot.memberships) {
+    const company = companyById.get(membership.companyId)
+    if (!company) continue
+    const list = companiesByUser.get(membership.userId) ?? []
+    list.push({
+      companyId: company.id,
+      tradeName: company.tradeName,
+      legalName: company.legalName,
+      role: membership.role,
+    })
+    companiesByUser.set(membership.userId, list)
+  }
+
+  const users: Array<SuperAdminUserView> = snapshot.users.map((entry) => {
+    const providers = [...(providersByUser.get(entry.id) ?? [])]
+    return {
+      ...entry,
+      hasPasswordAccount: providers.includes('credential'),
+      providers,
+      activeSessionCount: activeSessionCounts.get(entry.id) ?? 0,
+      lastSessionAt: lastSessionByUser.get(entry.id) ?? null,
+      isSuperAdmin: isSuperAdminEmail(entry.email, allowlist),
+      companies: companiesByUser.get(entry.id) ?? [],
+    }
+  })
+
+  return {
+    stats: {
+      totalUsers: users.length,
+      verifiedUsers: users.filter((u) => u.emailVerified).length,
+      activeSessions: activeSessions.length,
+      totalCompanies: snapshot.companies.length,
+    },
+    users,
+    activeSessions,
+  }
+}
+
+export async function createSuperAdminUser(
+  store: SuperAdminStore,
+  input: {
+    name: string
+    email: string
+    password: string
+    emailVerified: boolean
+  },
+  deps: PasswordHasher,
+) {
+  const name = input.name.trim()
+  const email = normalizeEmail(input.email)
+  if (!name) {
+    throw new SuperAdminActionError('Name is required.')
+  }
+
+  const existing = await store.findUserByEmail(email)
+  if (existing) {
+    throw new DuplicateUserEmailError(email)
+  }
+
+  const passwordHash = await deps.hashPassword(input.password)
+  return store.createUserWithPassword({
+    id: crypto.randomUUID(),
+    accountRowId: crypto.randomUUID(),
+    name,
+    email,
+    emailVerified: input.emailVerified,
+    passwordHash,
+    now: new Date(),
+  })
+}
+
+export async function updateSuperAdminUser(
+  store: SuperAdminStore,
+  input: {
+    userId: string
+    name: string
+    email: string
+    emailVerified: boolean
+  },
+) {
+  const name = input.name.trim()
+  const email = normalizeEmail(input.email)
+  if (!name) {
+    throw new SuperAdminActionError('Name is required.')
+  }
+
+  const target = await store.findUserById(input.userId)
+  if (!target) {
+    throw new UserNotFoundError(input.userId)
+  }
+
+  const conflicting = await store.findUserByEmail(email)
+  if (conflicting && conflicting.id !== input.userId) {
+    throw new DuplicateUserEmailError(email)
+  }
+
+  const updated = await store.updateUser({
+    userId: input.userId,
+    name,
+    email,
+    emailVerified: input.emailVerified,
+    updatedAt: new Date(),
+  })
+  if (!updated) {
+    throw new UserNotFoundError(input.userId)
+  }
+  return updated
+}
+
+export async function resetSuperAdminUserPassword(
+  store: SuperAdminStore,
+  input: {
+    userId: string
+    newPassword: string
+  },
+  deps: PasswordHasher,
+) {
+  const target = await store.findUserById(input.userId)
+  if (!target) {
+    throw new UserNotFoundError(input.userId)
+  }
+
+  const passwordHash = await deps.hashPassword(input.newPassword)
+  await store.upsertCredentialPassword({
+    userId: input.userId,
+    accountRowId: crypto.randomUUID(),
+    passwordHash,
+    now: new Date(),
+  })
+}
+
+export async function revokeSuperAdminSession(
+  store: SuperAdminStore,
+  input: {
+    sessionId: string
+    currentSessionId: string
+  },
+) {
+  if (input.sessionId === input.currentSessionId) {
+    throw new SuperAdminActionError(
+      'Cannot revoke your current session from here. Use Sign out instead.',
+    )
+  }
+  const removed = await store.deleteSessionById(input.sessionId)
+  if (!removed) {
+    throw new SessionNotFoundError(input.sessionId)
+  }
+}
+
+export async function revokeAllUserSessions(
+  store: SuperAdminStore,
+  input: {
+    userId: string
+    actorUserId: string
+  },
+) {
+  if (input.userId === input.actorUserId) {
+    throw new SuperAdminActionError(
+      'Cannot force-logout your own active super admin account.',
+    )
+  }
+  const target = await store.findUserById(input.userId)
+  if (!target) {
+    throw new UserNotFoundError(input.userId)
+  }
+  const count = await store.deleteSessionsByUserId(input.userId)
+  return { revokedCount: count }
+}
+
+export async function deleteSuperAdminUser(
+  store: SuperAdminStore,
+  input: {
+    userId: string
+    actorUserId: string
+    superAdminEmails?: Set<string>
+  },
+) {
+  if (input.userId === input.actorUserId) {
+    throw new SuperAdminActionError(
+      'You cannot delete your own signed-in super admin account.',
+    )
+  }
+
+  const target = await store.findUserById(input.userId)
+  if (!target) {
+    throw new UserNotFoundError(input.userId)
+  }
+
+  const allowlist = input.superAdminEmails ?? parseSuperAdminEmails()
+  if (isSuperAdminEmail(target.email, allowlist)) {
+    throw new SuperAdminActionError(
+      'Cannot delete a configured super admin account. Remove it from SUPER_ADMIN_EMAILS first.',
+    )
+  }
+
+  const deleted = await store.deleteUserAndMemberships(input.userId)
+  if (!deleted) {
+    throw new UserNotFoundError(input.userId)
+  }
+}

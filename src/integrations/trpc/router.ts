@@ -65,6 +65,8 @@ import { preferenceStore } from '#/features/product-updates/preference-store.ts'
 import { createPreferencesRouter } from '#/features/product-updates/preferences-router.ts'
 import { createProductUpdatesService } from '#/features/product-updates/product-updates-service.ts'
 import { createResendAudience } from '#/features/product-updates/resend-audience.ts'
+import { createSuperAdminRouter } from '#/features/super-admin/super-admin-router.ts'
+import { superAdminStore } from '#/features/super-admin/super-admin-store.ts'
 import { sendEmail } from '#/lib/email.ts'
 
 import { createTRPCRouter, publicProcedure } from './init'
@@ -274,6 +276,7 @@ export const trpcRouter = createTRPCRouter({
     audit: auditLogRepository,
   }),
   support: createSupportRouter({ send: sendEmail }),
+  superAdmin: createSuperAdminRouter(superAdminStore),
   preferences: createPreferencesRouter(
     createProductUpdatesService({
       store: preferenceStore,
