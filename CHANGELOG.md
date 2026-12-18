@@ -13,6 +13,11 @@ built. Never include customer names, balances or other real data.
 
 ## [Unreleased]
 
+### Changed
+
+- Renamed the product display name to BRH Books across the web app, emails, and mobile app.
+- Removed GitHub links and buttons from the public marketing pages, header, footer, and contact page.
+
 ## [0.7.0] - 2026-12-08
 
 ### Added

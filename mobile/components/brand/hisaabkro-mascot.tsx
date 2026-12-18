@@ -55,7 +55,7 @@ export function HisaabKroMascot() {
   return (
     <Pressable
       accessibilityRole="imagebutton"
-      accessibilityLabel="HisaabKro helper"
+      accessibilityLabel="BRH Books helper"
       onPress={handlePress}
     >
       <Animated.Image

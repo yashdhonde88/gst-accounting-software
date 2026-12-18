@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { BugIcon, ClockIcon, LogInIcon } from 'lucide-react'
+import { ClockIcon, LogInIcon } from 'lucide-react'
 
 import {
   Card,
@@ -43,24 +43,6 @@ export function ContactPage() {
                   Response time
                 </CardTitle>
                 <CardDescription>{CONTACT.responseTime}</CardDescription>
-              </CardHeader>
-            </Card>
-            <Card size="sm">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-sm">
-                  <BugIcon className="size-4 text-muted-foreground" />
-                  Bugs & feature requests
-                </CardTitle>
-                <CardDescription>
-                  <a
-                    className="font-medium text-foreground underline-offset-4 hover:underline"
-                    href={`${SITE.githubUrl}/issues`}
-                    rel="noreferrer"
-                    target="_blank"
-                  >
-                    Open an issue on GitHub
-                  </a>
-                </CardDescription>
               </CardHeader>
             </Card>
             <Card size="sm">

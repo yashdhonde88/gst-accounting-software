@@ -221,7 +221,7 @@ export const USE_CASES: ContentCollection = {
         'Free GST billing software for kirana and general stores: fast counter billing from the keyboard, mixed GST rates on one bill, stock, and customer khata.',
       headline: 'GST billing software for kirana and general stores',
       intro:
-        'A kirana bill mixes exempt items, 5% items, and 18% items, and the customer is waiting at the counter. HisaabKro is built for keyboard-first billing, so a full bill takes seconds.',
+        'A kirana bill mixes exempt items, 5% items, and 18% items, and the customer is waiting at the counter. BRH Books is built for keyboard-first billing, so a full bill takes seconds.',
       sections: [
         {
           heading: 'What a kirana store needs from billing',
@@ -239,7 +239,7 @@ export const USE_CASES: ContentCollection = {
       ],
       faq: [
         {
-          question: 'Is HisaabKro free for a small shop?',
+          question: 'Is BRH Books free for a small shop?',
           answer: 'Yes. Billing, purchases, stock, and party ledgers have no license fee.',
         },
         {
@@ -260,7 +260,7 @@ export const USE_CASES: ContentCollection = {
         'After the September 2025 rate changes, most medicines are at 5% and some life-saving drugs are exempt — so the rate has to come from each item, not from a default.',
       sections: [
         {
-          heading: 'What HisaabKro covers for a pharmacy',
+          heading: 'What BRH Books covers for a pharmacy',
           paragraphs: [
             'Medicine-wise HSN codes and GST rates on the item master, purchase bills from distributors with goods receipt, stock by godown, and GSTR-2B reconciliation so you only claim credit your suppliers actually filed.',
           ],
@@ -339,7 +339,7 @@ export const USE_CASES: ContentCollection = {
       ],
       faq: [
         {
-          question: 'Can HisaabKro pick the rate automatically based on price?',
+          question: 'Can BRH Books pick the rate automatically based on price?',
           answer:
             'Not yet. Set the rate on each item; if you sell the same design at prices on both sides of ₹2,500, keep them as separate items.',
         },
@@ -364,9 +364,9 @@ export const USE_CASES: ContentCollection = {
           ],
         },
         {
-          heading: 'Where HisaabKro fits',
+          heading: 'Where BRH Books fits',
           paragraphs: [
-            'HisaabKro is a billing and accounting workspace, not a restaurant POS: there are no table or KOT screens. It suits restaurants that want proper books, purchases, and GST reports alongside their POS.',
+            'BRH Books is a billing and accounting workspace, not a restaurant POS: there are no table or KOT screens. It suits restaurants that want proper books, purchases, and GST reports alongside their POS.',
           ],
         },
       ],
@@ -386,7 +386,7 @@ export const USE_CASES: ContentCollection = {
         'GST billing and accounting for distributors and wholesalers: B2B invoices, purchase orders and GRN, godowns, party ageing, and GSTR-2B reconciliation. Free.',
       headline: 'GST billing software for distributors and wholesalers',
       intro:
-        'Distribution runs on volume and credit: many B2B invoices a day, stock across godowns, and dozens of retailers with balances. HisaabKro keeps all of it on one double-entry ledger.',
+        'Distribution runs on volume and credit: many B2B invoices a day, stock across godowns, and dozens of retailers with balances. BRH Books keeps all of it on one double-entry ledger.',
       sections: [
         {
           heading: 'From purchase to collection',
@@ -456,7 +456,7 @@ export const COMPARISONS: ContentCollection = {
         {
           question: 'Do Tally and BUSY work online?',
           answer:
-            'Both are primarily desktop installs. Remote access usually needs an add-on or a remote desktop setup. A browser-based tool such as HisaabKro works from any device by design.',
+            'Both are primarily desktop installs. Remote access usually needs an add-on or a remote desktop setup. A browser-based tool such as BRH Books works from any device by design.',
         },
       ],
       relatedTools: ['gst-invoice-generator'],
@@ -483,7 +483,7 @@ export const CONTENT_HUBS = {
     description:
       'GST billing for kirana stores, pharmacies, hardware dealers, textile shops, restaurants, and distributors — the rules that matter for each trade.',
     headline: 'GST billing for your kind of business',
-    intro: 'The GST rules and billing habits that matter for each trade, and where HisaabKro fits.',
+    intro: 'The GST rules and billing habits that matter for each trade, and where BRH Books fits.',
   },
   comparisons: {
     collection: COMPARISONS,

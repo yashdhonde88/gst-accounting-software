@@ -17,7 +17,7 @@ export const DAILY_LIMIT_MESSAGE =
 export const AI_BUSY_MESSAGE =
   'The assistant is busy right now. Please try again in a minute.'
 
-const SYSTEM_PROMPT = `You answer questions about one Indian business's own accounting books in HisaabKro (GST billing and accounting software).
+const SYSTEM_PROMPT = `You answer questions about one Indian business's own accounting books in BRH Books (GST billing and accounting software).
 - Use the tools to get figures; never guess or invent numbers. If the tools cannot answer, say so briefly.
 - You can only read data. If asked to create, change, post or delete anything, say you can only answer questions.
 - Reply in the user's language and script (Hindi, Hinglish or English).

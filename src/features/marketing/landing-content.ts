@@ -1,8 +1,7 @@
 export const SITE = {
-  name: 'HisaabKro',
+  name: 'BRH Books',
   url: 'https://hisaabkro.in',
-  githubUrl: 'https://github.com/shabanraza/gst-accounting-software',
-  title: 'Free GST Billing Software with Inventory & Khata – HisaabKro',
+  title: 'Free GST Billing Software with Inventory & Khata – BRH Books',
   description:
     'Free GST billing software for Indian small businesses: GST invoices, inventory, khata ledger, GSTR reports and double-entry accounting. Import from Tally.',
   /** Absolute URL for Open Graph / Twitter cards (1200×630). */
@@ -44,7 +43,6 @@ export const HERO = {
   subhead:
     'GST invoices, inventory, khata and GST returns on real double-entry books. Ask your books a question in Hindi or English, and move from Tally in minutes.',
   primaryCta: { label: 'Start free', to: '/signup' as const },
-  secondaryCta: { label: 'View on GitHub', href: SITE.githubUrl },
   reassurance: 'Free to use · No credit card · Open source (MIT)',
 } as const
 
@@ -60,7 +58,7 @@ export const HERO_SCREENSHOT: Screenshot = {
   src: '/screenshots/dashboard.webp',
   width: 1920,
   height: 1109,
-  alt: "HisaabKro dashboard with Ask AI in the sidebar, sales this month, amounts to collect and pay, a to-do list of overdue bills and invoices, and this month's GST",
+  alt: "BRH Books dashboard with Ask AI in the sidebar, sales this month, amounts to collect and pay, a to-do list of overdue bills and invoices, and this month's GST",
 }
 
 export const HERO_CALLOUTS = [
@@ -98,7 +96,7 @@ export const SHOWCASE = {
         src: '/screenshots/sales-invoice.webp',
         width: 1200,
         height: 950,
-        alt: 'A GST tax invoice printed from HisaabKro with item lines, HSN codes, CGST and SGST split and the invoice total',
+        alt: 'A GST tax invoice printed from BRH Books with item lines, HSN codes, CGST and SGST split and the invoice total',
       },
     },
     {
@@ -116,7 +114,7 @@ export const SHOWCASE = {
         src: '/screenshots/inventory.webp',
         width: 1400,
         height: 579,
-        alt: 'HisaabKro stock screen listing items with quantity in stock, average cost and stock value',
+        alt: 'BRH Books stock screen listing items with quantity in stock, average cost and stock value',
       },
     },
     {
@@ -133,7 +131,7 @@ export const SHOWCASE = {
         src: '/screenshots/ageing.webp',
         width: 1400,
         height: 453,
-        alt: 'HisaabKro receivables and payables ageing report grouped by how many days each amount is overdue',
+        alt: 'BRH Books receivables and payables ageing report grouped by how many days each amount is overdue',
       },
     },
     {
@@ -150,7 +148,7 @@ export const SHOWCASE = {
         src: '/screenshots/hsn-summary.webp',
         width: 1400,
         height: 392,
-        alt: 'HisaabKro HSN summary report with taxable value and GST for each HSN code',
+        alt: 'BRH Books HSN summary report with taxable value and GST for each HSN code',
       },
     },
     {
@@ -221,7 +219,7 @@ export const PATHWAYS = [
   {
     title: 'Moving from Tally?',
     body: 'Import parties, stock items and opening stock from a Tally masters export (XML) or an Excel sheet.',
-    cta: { label: 'Tally vs HisaabKro', to: '/alternatives/tally' as const },
+    cta: { label: 'Tally vs BRH Books', to: '/alternatives/tally' as const },
   },
   {
     title: 'For CAs and accountants',
@@ -229,9 +227,9 @@ export const PATHWAYS = [
     cta: { label: 'Start free', to: '/signup' as const },
   },
   {
-    title: 'Open source',
-    body: 'Read how every tax and ledger figure is worked out, self-host it, or contribute on GitHub.',
-    cta: { label: 'View on GitHub', href: SITE.githubUrl },
+    title: 'Free GST tools',
+    body: 'Calculate GST, look up HSN & SAC codes, validate GSTINs and generate sample invoices — no sign-in needed.',
+    cta: { label: 'Explore free tools', to: '/tools' as const },
   },
 ] as const
 
@@ -303,12 +301,12 @@ export const FEATURES = {
 
 export const COMPARISON = {
   id: 'compare',
-  title: 'How HisaabKro compares',
+  title: 'How BRH Books compares',
   subtitle:
     'Stable facts only — pricing model and how the software is delivered. Feature checklists go stale; these do not.',
   columns: [
     '',
-    'HisaabKro',
+    'BRH Books',
     'Tally',
     'Busy',
     'Vyapar',
@@ -377,14 +375,14 @@ export const FAQ = {
   title: 'Frequently asked questions',
   items: [
     {
-      question: 'Is HisaabKro free GST billing software?',
+      question: 'Is BRH Books free GST billing software?',
       answer:
-        'Yes. HisaabKro is free to use and open source under the MIT licence. There is no licence fee and no credit card needed to sign up. You can also self-host it.',
+        'Yes. BRH Books is free to use and open source under the MIT licence. There is no licence fee and no credit card needed to sign up. You can also self-host it.',
     },
     {
-      question: 'Can I move from Tally to HisaabKro?',
+      question: 'Can I move from Tally to BRH Books?',
       answer:
-        'Yes. Import your parties, stock items and opening stock from a Tally masters export (XML) or an Excel file, then continue billing in HisaabKro.',
+        'Yes. Import your parties, stock items and opening stock from a Tally masters export (XML) or an Excel file, then continue billing in BRH Books.',
     },
     {
       question: 'Does it make GST invoices and GSTR-1 and GSTR-3B?',
@@ -409,7 +407,7 @@ export const FAQ = {
     {
       question: 'Do I still need a CA?',
       answer:
-        'For filing strategy, notices and advice, yes. HisaabKro keeps invoices, books and GST reports organised so your CA works from clean data.',
+        'For filing strategy, notices and advice, yes. BRH Books keeps invoices, books and GST reports organised so your CA works from clean data.',
     },
   ],
 } as const
@@ -418,7 +416,6 @@ export const CLOSING_CTA = {
   title: 'Start with a free workspace today',
   body: 'Create an account, set up your company, and post your first invoice — no license fee.',
   primaryCta: HERO.primaryCta,
-  secondaryCta: HERO.secondaryCta,
 } as const
 
 export function buildFaqJsonLd() {
@@ -466,7 +463,7 @@ export const FEEDBACK = {
   title: 'Tell us what to build next',
   subtitle:
     'Missing a report, a GST workflow, or a BUSY feature you rely on? We read every note.',
-  ratingLabel: 'How useful is HisaabKro for your business?',
+  ratingLabel: 'How useful is BRH Books for your business?',
   messageLabel: 'Your feedback',
   messagePlaceholder: 'e.g. I need WhatsApp invoice sharing with a UPI QR code.',
   emailLabel: 'Email (optional, if you want a reply)',
@@ -479,9 +476,9 @@ export const CONTACT = {
   title: 'Talk to us',
   subtitle:
     'Questions about migrating from Tally or BUSY, GST setup, or self-hosting — send a message and a person replies.',
-  pageTitle: 'Contact HisaabKro',
+  pageTitle: 'Contact BRH Books',
   pageDescription:
-    'Contact the HisaabKro team about GST billing, migrating from Tally or BUSY, self-hosting, or partnerships.',
+    'Contact the BRH Books team about GST billing, migrating from Tally or BUSY, self-hosting, or partnerships.',
   responseTime: 'We reply within one business day.',
   topics: [
     { value: 'sales', label: 'Pricing & plans' },
@@ -500,6 +497,5 @@ export function buildOrganizationJsonLd() {
     name: SITE.name,
     url: SITE.url,
     logo: `${SITE.url}/icon-512.png`,
-    sameAs: [SITE.githubUrl],
   }
 }

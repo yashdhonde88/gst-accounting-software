@@ -74,7 +74,7 @@ describe('buildReleaseEmail', () => {
 
   test('names the version in the subject', () => {
     expect(buildReleaseEmail([release]).subject).toBe(
-      'What’s new in HisaabKro 0.3.0',
+      'What’s new in BRH Books 0.3.0',
     )
   })
 
@@ -139,7 +139,7 @@ describe('buildReleaseEmail', () => {
       { month: '2026-11' },
     )
 
-    expect(subject).toBe('HisaabKro updates for November 2026')
+    expect(subject).toBe('BRH Books updates for November 2026')
     expect(html).toContain('0.3.0')
     expect(html).toContain('0.2.1')
     expect(html).toContain('GSTR-1 export opens in Excel.')
@@ -149,7 +149,7 @@ describe('buildReleaseEmail', () => {
 describe('buildBroadcastRequest', () => {
   const base = {
     segmentId: 'seg_1',
-    from: 'HisaabKro <updates@hisaabkro.in>',
+    from: 'BRH Books <updates@hisaabkro.in>',
     name: 'Release 0.3.0',
     email: { subject: 'What’s new', html: '<p>x</p>' },
   }
@@ -159,7 +159,7 @@ describe('buildBroadcastRequest', () => {
 
     expect(body).toMatchObject({
       segment_id: 'seg_1',
-      from: 'HisaabKro <updates@hisaabkro.in>',
+      from: 'BRH Books <updates@hisaabkro.in>',
       reply_to: 'support@hisaabkro.in',
       subject: 'What’s new',
       html: '<p>x</p>',

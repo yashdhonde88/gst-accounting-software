@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "HisaabKro",
+    "name": "BRH Books",
     "slug": "hisaabkro",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -46,8 +46,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow HisaabKro to attach bill photos for OCR review.",
-          "cameraPermission": "Allow HisaabKro to capture purchase bills."
+          "photosPermission": "Allow BRH Books to attach bill photos for OCR review.",
+          "cameraPermission": "Allow BRH Books to capture purchase bills."
         }
       ],
       "expo-sharing"

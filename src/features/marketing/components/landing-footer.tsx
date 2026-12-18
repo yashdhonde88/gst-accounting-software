@@ -116,14 +116,6 @@ export function LandingFooter() {
           <Link className={linkClassName} hash="feedback" to="/">
             Feedback
           </Link>
-          <a
-            className={linkClassName}
-            href={SITE.githubUrl}
-            rel="noreferrer"
-            target="_blank"
-          >
-            GitHub
-          </a>
           <Link className={linkClassName} to="/privacy">
             Privacy
           </Link>

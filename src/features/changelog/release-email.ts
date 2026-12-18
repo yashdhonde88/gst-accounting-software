@@ -139,8 +139,8 @@ export function buildReleaseEmail(
 ) {
   const digest = options.month !== undefined
   const subject = digest
-    ? `HisaabKro updates for ${monthName.format(new Date(`${options.month}-01T00:00:00Z`))}`
-    : `What’s new in HisaabKro ${releases[0]?.version ?? ''}`.trim()
+    ? `BRH Books updates for ${monthName.format(new Date(`${options.month}-01T00:00:00Z`))}`
+    : `What’s new in BRH Books ${releases[0]?.version ?? ''}`.trim()
 
   const body = releases
     .map((release) =>
@@ -154,7 +154,7 @@ export function buildReleaseEmail(
 <h1 style="margin:0 0 16px;font-size:20px">${escapeHtml(subject)}</h1>
 ${body}
 <p style="margin:24px 0 0"><a href="${CHANGELOG_URL}" style="${style.a}">See all updates</a></p>
-<p style="margin:24px 0 0;font-size:12px;color:#888">You get this because you turned on product updates in HisaabKro settings. <a href="{{{RESEND_UNSUBSCRIBE_URL}}}" style="color:#888">Unsubscribe</a></p>
+<p style="margin:24px 0 0;font-size:12px;color:#888">You get this because you turned on product updates in BRH Books settings. <a href="{{{RESEND_UNSUBSCRIBE_URL}}}" style="color:#888">Unsubscribe</a></p>
 </div>`
 
   return { subject, html }

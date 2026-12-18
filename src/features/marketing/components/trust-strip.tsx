@@ -6,7 +6,7 @@ import { TRUST_POINTS } from '#/features/marketing/landing-content.ts'
 export function TrustStrip() {
   return (
     <section
-      aria-label="What HisaabKro guarantees"
+      aria-label="What BRH Books guarantees"
       className="border-y border-border/70 bg-muted/30"
     >
       <ul className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-8 gap-y-3 px-4 py-5 text-sm text-muted-foreground">

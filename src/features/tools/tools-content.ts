@@ -28,7 +28,7 @@ export type Tool = {
   intro: string
   sections: ReadonlyArray<ContentSection>
   faq: ReadonlyArray<FaqItem>
-  /** What the same job looks like inside HisaabKro. */
+  /** What the same job looks like inside BRH Books. */
   productPitch: string
 }
 
@@ -86,7 +86,7 @@ const TOOL_LIST: ReadonlyArray<Tool> = [
       },
     ],
     productPitch:
-      'In HisaabKro the rate comes from the item master and the CGST/SGST or IGST split comes from the party’s place of supply, so every invoice line is taxed correctly without a calculator.',
+      'In BRH Books the rate comes from the item master and the CGST/SGST or IGST split comes from the party’s place of supply, so every invoice line is taxed correctly without a calculator.',
   },
   {
     slug: 'gst-invoice-generator',
@@ -129,7 +129,7 @@ const TOOL_LIST: ReadonlyArray<Tool> = [
       {
         question: 'Can I save invoices and continue the numbering?',
         answer:
-          'This page does not store anything. To keep a history, number invoices automatically, and post them to your books, create a free HisaabKro workspace.',
+          'This page does not store anything. To keep a history, number invoices automatically, and post them to your books, create a free BRH Books workspace.',
       },
       {
         question: 'Does this create an e-invoice (IRN)?',
@@ -138,7 +138,7 @@ const TOOL_LIST: ReadonlyArray<Tool> = [
       },
     ],
     productPitch:
-      'In HisaabKro, invoice numbers come from a sequence, the buyer comes from your party list, stock moves out automatically, and the sale posts to your ledger and GSTR-1 data.',
+      'In BRH Books, invoice numbers come from a sequence, the buyer comes from your party list, stock moves out automatically, and the sale posts to your ledger and GSTR-1 data.',
   },
   {
     slug: 'hsn-code-finder',
@@ -192,7 +192,7 @@ const TOOL_LIST: ReadonlyArray<Tool> = [
       },
     ],
     productPitch:
-      'In HisaabKro the HSN code and GST rate live on the item master, so they print on every invoice and roll up into the HSN summary for GSTR-1 automatically.',
+      'In BRH Books the HSN code and GST rate live on the item master, so they print on every invoice and roll up into the HSN summary for GSTR-1 automatically.',
   },
   {
     slug: 'gstin-validator',
@@ -233,7 +233,7 @@ const TOOL_LIST: ReadonlyArray<Tool> = [
       },
     ],
     productPitch:
-      'HisaabKro keeps each party’s GSTIN on its record, prints it on every invoice, and uses the place of supply to decide CGST/SGST or IGST.',
+      'BRH Books keeps each party’s GSTIN on its record, prints it on every invoice, and uses the place of supply to decide CGST/SGST or IGST.',
   },
   {
     slug: 'gst-due-dates',
@@ -287,7 +287,7 @@ const TOOL_LIST: ReadonlyArray<Tool> = [
       },
     ],
     productPitch:
-      'HisaabKro builds your GSTR-1 and GSTR-3B figures from the invoices you already entered, and reconciles GSTR-2B against your purchases before you file.',
+      'BRH Books builds your GSTR-1 and GSTR-3B figures from the invoices you already entered, and reconciles GSTR-2B against your purchases before you file.',
   },
   {
     slug: 'e-invoice-e-way-bill-checker',
@@ -330,7 +330,7 @@ const TOOL_LIST: ReadonlyArray<Tool> = [
       },
     ],
     productPitch:
-      'HisaabKro keeps the turnover, invoice, and party details you need for e-invoicing and e-way bills in one place, so you are not re-typing them on the portal.',
+      'BRH Books keeps the turnover, invoice, and party details you need for e-invoicing and e-way bills in one place, so you are not re-typing them on the portal.',
   },
   {
     slug: 'payment-reminder',
@@ -361,11 +361,11 @@ const TOOL_LIST: ReadonlyArray<Tool> = [
       {
         question: 'Can I see all pending payments in one place?',
         answer:
-          'Yes — in HisaabKro every party has a ledger and the dashboard shows receivables by age, so you know who to remind first.',
+          'Yes — in BRH Books every party has a ledger and the dashboard shows receivables by age, so you know who to remind first.',
       },
     ],
     productPitch:
-      'HisaabKro tracks every customer’s balance (khata) from your invoices and receipts, and shows overdue amounts by age so you know exactly who to remind.',
+      'BRH Books tracks every customer’s balance (khata) from your invoices and receipts, and shows overdue amounts by age so you know exactly who to remind.',
   },
 ]
 

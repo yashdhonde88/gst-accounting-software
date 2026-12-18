@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
-import { GitBranchIcon, MenuIcon, XIcon } from 'lucide-react'
+import { MenuIcon, XIcon } from 'lucide-react'
 
 import { Button } from '#/components/ui/button.tsx'
 import { NAV_LINKS, SITE } from '#/features/marketing/landing-content.ts'
@@ -60,16 +60,6 @@ export function LandingHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <Button asChild size="sm" variant="ghost">
-            <a
-              href={SITE.githubUrl}
-              rel="noreferrer"
-              target="_blank"
-            >
-              <GitBranchIcon data-icon="inline-start" />
-              GitHub
-            </a>
-          </Button>
           {hasSession ? (
             <Button asChild size="sm">
               <Link to="/app/dashboard">Open dashboard</Link>

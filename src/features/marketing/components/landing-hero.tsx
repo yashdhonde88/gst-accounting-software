@@ -1,7 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import {
   ArrowRightIcon,
-  GitBranchIcon,
   PackageCheckIcon,
   ReceiptIndianRupeeIcon,
   SparklesIcon,
@@ -60,12 +59,6 @@ export function LandingHero() {
                 {HERO.primaryCta.label}
                 <ArrowRightIcon data-icon="inline-end" />
               </Link>
-            </Button>
-            <Button asChild size="lg" variant="ghost">
-              <a href={HERO.secondaryCta.href} rel="noreferrer" target="_blank">
-                <GitBranchIcon data-icon="inline-start" />
-                {HERO.secondaryCta.label}
-              </a>
             </Button>
           </div>
           <p className="text-sm text-muted-foreground">{HERO.reassurance}</p>

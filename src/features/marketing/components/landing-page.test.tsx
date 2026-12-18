@@ -15,7 +15,6 @@ import {
   CONTACT,
   FEEDBACK,
   HERO,
-  SITE,
   WAITLIST,
 } from '#/features/marketing/landing-content.ts'
 
@@ -111,11 +110,7 @@ describe('LandingPage', () => {
       screen.getByRole('textbox', { name: WAITLIST.label }),
     ).toBeTruthy()
 
-    const githubLinks = screen.getAllByRole('link', { name: /github/i })
-    expect(
-      githubLinks.some(
-        (link) => link.getAttribute('href') === SITE.githubUrl,
-      ),
-    ).toBe(true)
+    const githubLinks = screen.queryAllByRole('link', { name: /github/i })
+    expect(githubLinks).toHaveLength(0)
   })
 })

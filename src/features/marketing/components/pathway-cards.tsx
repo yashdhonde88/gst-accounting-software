@@ -3,7 +3,7 @@ import {
   ArrowRightIcon,
   ArrowRightLeftIcon,
   BriefcaseIcon,
-  CodeIcon,
+  CalculatorIcon,
 } from 'lucide-react'
 
 import { Button } from '#/components/ui/button.tsx'
@@ -16,9 +16,9 @@ import {
 } from '#/components/ui/card.tsx'
 import { PATHWAYS } from '#/features/marketing/landing-content.ts'
 
-const ICONS = [ArrowRightLeftIcon, BriefcaseIcon, CodeIcon] as const
+const ICONS = [ArrowRightLeftIcon, BriefcaseIcon, CalculatorIcon] as const
 
-/** Three ways in: switching from Tally, accountants, and developers. */
+/** Three ways in: switching from Tally, accountants, and free GST tools. */
 export function PathwayCards() {
   return (
     <section className="mx-auto max-w-6xl px-4 pb-16 md:pb-24">
@@ -38,12 +38,7 @@ export function PathwayCards() {
               </CardContent>
               <CardFooter>
                 <Button asChild variant="outline">
-                  {'href' in pathway.cta ? (
-                    <a href={pathway.cta.href} rel="noreferrer" target="_blank">
-                      {pathway.cta.label}
-                      <ArrowRightIcon data-icon="inline-end" />
-                    </a>
-                  ) : pathway.cta.to === '/alternatives/tally' ? (
+                  {pathway.cta.to === '/alternatives/tally' ? (
                     <Link
                       params={{ competitor: 'tally' }}
                       to="/alternatives/$competitor"

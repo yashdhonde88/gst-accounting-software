@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowRightIcon, GitBranchIcon } from 'lucide-react'
+import { ArrowRightIcon } from 'lucide-react'
 
 import { Button } from '#/components/ui/button.tsx'
 import { Card, CardContent, CardHeader, CardTitle } from '#/components/ui/card.tsx'
@@ -45,12 +45,6 @@ export function AlternativePage({ slug }: { slug: AlternativeSlug }) {
                   <ArrowRightIcon data-icon="inline-end" />
                 </Link>
               </Button>
-              <Button asChild size="lg" variant="outline">
-                <a href={HERO.secondaryCta.href} rel="noreferrer" target="_blank">
-                  <GitBranchIcon data-icon="inline-start" />
-                  {HERO.secondaryCta.label}
-                </a>
-              </Button>
             </div>
             {alternative.loginNotice ? (
               <a
@@ -81,7 +75,7 @@ export function AlternativePage({ slug }: { slug: AlternativeSlug }) {
                 </CardHeader>
                 <CardContent className="flex flex-col gap-1 text-sm">
                   <p className="font-medium text-foreground">
-                    {SITE.name}: {comparisonFact(rowLabel, 'HisaabKro')}
+                    {SITE.name}: {comparisonFact(rowLabel, SITE.name)}
                   </p>
                   <p className="text-muted-foreground">
                     {alternative.name}: {comparisonFact(rowLabel, alternative.name)}

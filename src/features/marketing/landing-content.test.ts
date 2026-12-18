@@ -44,7 +44,6 @@ describe('landing content', () => {
 
   test('primary CTA targets signup', () => {
     expect(HERO.primaryCta.to).toBe('/signup')
-    expect(HERO.secondaryCta.href).toBe(SITE.githubUrl)
   })
 
   test('landing sources never import app shell or trpc client', () => {
@@ -89,13 +88,12 @@ describe('landing content', () => {
     expect(SITE.description.length).toBeLessThanOrEqual(155)
   })
 
-  test('Organization JSON-LD names the product and links its profiles', () => {
+  test('Organization JSON-LD names the product', () => {
     const jsonLd = buildOrganizationJsonLd()
     expect(jsonLd['@type']).toBe('Organization')
     expect(jsonLd.name).toBe(SITE.name)
     expect(jsonLd.url).toBe(SITE.url)
     expect(jsonLd.logo).toBe(`${SITE.url}/icon-512.png`)
-    expect(jsonLd.sameAs).toContain(SITE.githubUrl)
   })
 
   test('every screenshot is a sized WebP with descriptive alt text', () => {

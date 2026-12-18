@@ -91,7 +91,7 @@ export function SettingsScreen() {
         />
         <CardRow
           title="Privacy policy"
-          subtitle="How HisaabKro handles account and business data"
+          subtitle="How BRH Books handles account and business data"
           onPress={() => void Linking.openURL(PRIVACY_POLICY_URL)}
         />
         <CardRow

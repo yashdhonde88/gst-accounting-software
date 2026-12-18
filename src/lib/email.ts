@@ -21,7 +21,7 @@ type SendEmailInput = {
  */
 export async function sendEmail(input: SendEmailInput): Promise<void> {
   const apiKey = process.env.RESEND_API_KEY
-  const from = process.env.EMAIL_FROM ?? 'HisaabKro <onboarding@resend.dev>'
+  const from = process.env.EMAIL_FROM ?? 'BRH Books <onboarding@resend.dev>'
 
   if (!apiKey) {
     console.info(`[email:stub] To: ${input.to} · Subject: ${input.subject}`)
@@ -71,10 +71,10 @@ function emailShell(
 
 export function buildVerificationEmail(url: string) {
   return {
-    subject: 'Confirm your email for HisaabKro',
+    subject: 'Confirm your email for BRH Books',
     html: emailShell(
       'Confirm your email',
-      'Please confirm this is your email address. If you did not create a HisaabKro account, you can ignore this email.',
+      'Please confirm this is your email address. If you did not create a BRH Books account, you can ignore this email.',
       { label: 'Confirm email', url: escapeHtml(url) },
     ),
   }
@@ -93,7 +93,7 @@ export async function sendPasswordResetEmail(input: {
 }) {
   await sendEmail({
     to: input.to,
-    subject: 'Reset your HisaabKro password',
+    subject: 'Reset your BRH Books password',
     html: emailShell(
       'Reset your password',
       'We received a request to reset your password. This link expires in 1 hour. If you did not request this, ignore this email.',
@@ -129,7 +129,7 @@ export async function sendInvitationEmail(input: {
 }) {
   await sendEmail({
     to: input.to,
-    subject: `You're invited to ${input.companyName} on HisaabKro`,
+    subject: `You're invited to ${input.companyName} on BRH Books`,
     html: emailShell(
       `Join ${input.companyName}`,
       `You have been invited as <strong>${input.role}</strong>. Accept the invite to access the company books.`,
@@ -156,7 +156,7 @@ export async function sendSubmissionNotificationEmail(input: {
 
   await sendEmail({
     to,
-    subject: `New ${input.kind} submission on HisaabKro`,
+    subject: `New ${input.kind} submission on BRH Books`,
     html: emailShell(`New ${escapeHtml(input.kind)}`, rows),
   })
 }

@@ -52,7 +52,7 @@ export default function LoginScreen() {
   }
 
   return (
-    <AuthShell title="HisaabKro" subtitle="Sign in to your workspace">
+    <AuthShell title="BRH Books" subtitle="Sign in to your workspace">
       <FormField
         autoCapitalize="none"
         keyboardType="email-address"

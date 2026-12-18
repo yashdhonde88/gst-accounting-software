@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowRightIcon, GitBranchIcon } from 'lucide-react'
+import { ArrowRightIcon } from 'lucide-react'
 
 import { Button } from '#/components/ui/button.tsx'
 import { WaitlistForm } from '#/features/marketing/components/waitlist-form.tsx'
@@ -27,21 +27,6 @@ export function LandingCta() {
               {CLOSING_CTA.primaryCta.label}
               <ArrowRightIcon data-icon="inline-end" />
             </Link>
-          </Button>
-          <Button
-            asChild
-            className="border-primary-foreground/20 bg-transparent text-primary-foreground hover:bg-primary-foreground/10"
-            size="lg"
-            variant="outline"
-          >
-            <a
-              href={CLOSING_CTA.secondaryCta.href}
-              rel="noreferrer"
-              target="_blank"
-            >
-              <GitBranchIcon data-icon="inline-start" />
-              {CLOSING_CTA.secondaryCta.label}
-            </a>
           </Button>
         </div>
       </div>

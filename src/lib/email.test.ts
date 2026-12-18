@@ -8,7 +8,7 @@ describe('buildVerificationEmail', () => {
 
   it('uses a short, plain subject', () => {
     expect(buildVerificationEmail(url).subject).toBe(
-      'Confirm your email for HisaabKro',
+      'Confirm your email for BRH Books',
     )
   })
 

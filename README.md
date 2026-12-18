@@ -1,4 +1,4 @@
-# HisaabKro — Free, Open-Source GST Billing & Accounting Software for India
+# BRH Books — Free, Open-Source GST Billing & Accounting Software for India
 
 **GST invoices, inventory, khata (party ledger), double-entry accounting and GSTR reports** for small businesses. Use it free at [hisaabkro.in](https://hisaabkro.in) or self-host it.
 
@@ -6,7 +6,7 @@
 **Repository:** [github.com/shabanraza/gst-accounting-software](https://github.com/shabanraza/gst-accounting-software) · 
 **What's new:** [hisaabkro.in/changelog](https://hisaabkro.in/changelog)
 
-[![HisaabKro home page with the dashboard: sales this month, amounts to collect and pay, cash and bank, and GST this month](docs/screenshots/home.png)](https://hisaabkro.in)
+[![BRH Books home page with the dashboard: sales this month, amounts to collect and pay, cash and bank, and GST this month](docs/screenshots/home.png)](https://hisaabkro.in)
 
 ---
 

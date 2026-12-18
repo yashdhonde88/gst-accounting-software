@@ -236,7 +236,7 @@ export function HsnFinder() {
         </div>
         {codes && codes.total > 0 ? (
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 text-sm text-muted-foreground">
-            HisaabKro fills the HSN code and GST on every invoice.
+            BRH Books fills the HSN code and GST on every invoice.
             <Link
               className="font-medium text-foreground underline-offset-4 hover:underline"
               to="/signup"
