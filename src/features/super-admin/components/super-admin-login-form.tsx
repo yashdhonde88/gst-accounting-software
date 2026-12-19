@@ -17,16 +17,9 @@ import {
   AuthForm,
   AuthPage,
 } from '#/features/auth/components/auth-form-layout.tsx'
+import { formatSignInErrorMessage } from '#/features/auth/sign-in-error.ts'
 import { useTRPC } from '#/integrations/trpc/react.ts'
 import { authClient } from '#/lib/auth-client.ts'
-
-function loginErrorMessage(error: { message?: string }) {
-  const message = error.message ?? ''
-  if (/invalid email or password/i.test(message)) {
-    return 'Incorrect email or password.'
-  }
-  return message || 'Unable to sign in.'
-}
 
 export function SuperAdminLoginForm() {
   const navigate = useNavigate()
@@ -65,7 +58,7 @@ export function SuperAdminLoginForm() {
 
     if (result.error) {
       setIsSubmitting(false)
-      setError(loginErrorMessage(result.error))
+      setError(formatSignInErrorMessage(result.error))
       return
     }
 

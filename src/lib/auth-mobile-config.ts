@@ -14,6 +14,24 @@ export function getMobileTrustedOrigins() {
   ]
 }
 
+export function getVercelTrustedOrigins(
+  env: Record<string, string | undefined> = process.env,
+) {
+  const hosts = [
+    env.VERCEL_URL,
+    env.VERCEL_BRANCH_URL,
+    env.VERCEL_PROJECT_PRODUCTION_URL,
+  ]
+  return hosts
+    .map((host) => host?.trim())
+    .filter((host): host is string => Boolean(host))
+    .map((host) =>
+      host.startsWith('http://') || host.startsWith('https://')
+        ? host
+        : `https://${host}`,
+    )
+}
+
 export function mergeTrustedOrigins(
   baseOrigins: Array<string>,
   extraOrigins: Array<string>,

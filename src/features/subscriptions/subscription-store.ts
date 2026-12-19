@@ -23,11 +23,15 @@ export class InMemorySubscriptionStore implements SubscriptionStore {
   }
 }
 
-function isMissingPlanColumnError(error: unknown): boolean {
+export function isMissingSubscriptionSchemaError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false
   const code = 'code' in error ? String(error.code) : ''
   const message = 'message' in error ? String(error.message) : ''
-  return code === '42703' || /subscription_plan.*does not exist/i.test(message)
+  return (
+    code === '42P01' ||
+    code === '42703' ||
+    /(user_subscriptions|subscription_plan).*does not exist/i.test(message)
+  )
 }
 
 export class DrizzleSubscriptionStore implements SubscriptionStore {
@@ -36,14 +40,14 @@ export class DrizzleSubscriptionStore implements SubscriptionStore {
   async getUserPlan(userId: string): Promise<SubscriptionPlanId | null> {
     try {
       const rows = await this.database
-        .select({ subscriptionPlan: schema.user.subscriptionPlan })
-        .from(schema.user)
-        .where(eq(schema.user.id, userId))
+        .select({ plan: schema.userSubscriptions.plan })
+        .from(schema.userSubscriptions)
+        .where(eq(schema.userSubscriptions.userId, userId))
         .limit(1)
-      return normalizeSubscriptionPlan(rows[0]?.subscriptionPlan)
+      return normalizeSubscriptionPlan(rows.at(0)?.plan)
     } catch (error) {
-      // Fail closed if the DB column migration has not been applied yet.
-      if (isMissingPlanColumnError(error)) {
+      // Fail closed if the DB migration has not been applied yet.
+      if (isMissingSubscriptionSchemaError(error)) {
         return null
       }
       throw error

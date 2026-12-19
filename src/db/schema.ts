@@ -26,7 +26,6 @@ export const user = pgTable('user', {
   email: text('email').notNull().unique(),
   emailVerified: boolean('email_verified').notNull().default(false),
   image: text('image'),
-  subscriptionPlan: text('subscription_plan'),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 })
@@ -84,6 +83,15 @@ export const userPreferences = pgTable('user_preferences', {
   productUpdatesConsentedAt: timestamp('product_updates_consented_at'),
   productUpdatesWithdrawnAt: timestamp('product_updates_withdrawn_at'),
   productUpdatesPromptedAt: timestamp('product_updates_prompted_at'),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+})
+
+/** Per-user subscription tier for unlocking GST tools. Kept separate from Better Auth's `user` table. */
+export const userSubscriptions = pgTable('user_subscriptions', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  plan: text('plan'),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 })
 

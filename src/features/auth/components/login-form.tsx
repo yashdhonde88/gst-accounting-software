@@ -12,6 +12,7 @@ import {
 } from '#/features/auth/components/auth-form-layout.tsx'
 import { GoogleSignInButton } from '#/features/auth/components/google-sign-in-button.tsx'
 import { SHOW_GOOGLE_AUTH } from '#/features/auth/google-auth.ts'
+import { formatSignInErrorMessage } from '#/features/auth/sign-in-error.ts'
 import { authClient } from '#/lib/auth-client.ts'
 
 export function LoginForm() {
@@ -27,14 +28,14 @@ export function LoginForm() {
     setIsSubmitting(true)
 
     const result = await authClient.signIn.email({
-      email,
+      email: email.trim(),
       password,
     })
 
     setIsSubmitting(false)
 
     if (result.error) {
-      setError(result.error.message ?? 'Unable to sign in.')
+      setError(formatSignInErrorMessage(result.error))
       return
     }
 

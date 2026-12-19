@@ -8,6 +8,7 @@ import { getDb } from '#/db/client.ts'
 import * as schema from '#/db/schema.ts'
 import {
   getMobileTrustedOrigins,
+  getVercelTrustedOrigins,
   mergeTrustedOrigins,
 } from '#/lib/auth-mobile-config.ts'
 import { sendPasswordResetEmail, sendVerificationEmail } from '#/lib/email.ts'
@@ -44,7 +45,7 @@ export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL,
   secret: process.env.BETTER_AUTH_SECRET,
   trustedOrigins: mergeTrustedOrigins(
-    configuredTrustedOrigins ?? [],
+    [...(configuredTrustedOrigins ?? []), ...getVercelTrustedOrigins()],
     getMobileTrustedOrigins(),
   ),
   ...(database
