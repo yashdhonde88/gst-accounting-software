@@ -20,7 +20,7 @@ export function buildSocialImageMeta(imageUrl: string = SITE.ogImage) {
 }
 
 export type NavLink = {
-  to: '/' | '/tools' | '/changelog' | '/contact'
+  to: '/' | '/pricing' | '/tools' | '/changelog' | '/contact'
   /** Section id on the target page, scrolled into view by the router. */
   hash?: string
   label: string
@@ -29,6 +29,7 @@ export type NavLink = {
 /** Rendered as router links so moving between marketing pages never reloads the document. */
 export const NAV_LINKS: ReadonlyArray<NavLink> = [
   { to: '/', hash: 'features', label: 'Features' },
+  { to: '/pricing', label: 'Pricing' },
   { to: '/', hash: 'security', label: 'Security' },
   { to: '/', hash: 'compare', label: 'Compare' },
   { to: '/', hash: 'faq', label: 'FAQ' },

@@ -15,6 +15,7 @@ built. Never include customer names, balances or other real data.
 
 ### Added
 
+- Added a Pricing page (`/pricing`) with Free through Ultimate INR plans, monthly/annual billing toggle, modular add-ons, full feature comparison table, and billing FAQ, linked from the header, footer, and Billing menu.
 - Added a Super Admin login page and management console to view logged-in users, inspect user accounts and company roles, create or edit accounts, reset passwords, force sign-out active sessions, and delete users.
 
 ### Changed

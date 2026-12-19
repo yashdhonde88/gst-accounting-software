@@ -12,6 +12,7 @@ type SitemapEntry = { path: string; changefreq: 'weekly' | 'monthly' | 'yearly';
 export function listSitemapEntries(): Array<SitemapEntry> {
   const entries: Array<SitemapEntry> = [
     { path: '/', changefreq: 'weekly', priority: '1.0' },
+    { path: '/pricing', changefreq: 'weekly', priority: '0.9' },
     { path: TOOLS_HUB.path, changefreq: 'monthly', priority: '0.8' },
     ...TOOL_SLUGS.map((slug) => ({ path: toolPath(slug), changefreq: 'monthly' as const, priority: '0.8' })),
     ...GST_RATE_PAGES.map((page) => ({

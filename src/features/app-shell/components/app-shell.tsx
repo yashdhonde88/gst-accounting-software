@@ -315,7 +315,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <DropdownMenuItem asChild>
                         <Link to="/app/settings">Account</Link>
                       </DropdownMenuItem>
-                      <DropdownMenuItem>Billing</DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <Link to="/pricing">Billing</Link>
+                      </DropdownMenuItem>
                     </DropdownMenuGroup>
                     <DropdownMenuSeparator />
                     <DropdownMenuGroup>

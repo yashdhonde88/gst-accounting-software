@@ -9,6 +9,7 @@ describe('sitemap', () => {
   test('lists each public path once', () => {
     const paths = listSitemapEntries().map((entry) => entry.path)
     expect(new Set(paths).size).toBe(paths.length)
+    expect(paths).toContain('/pricing')
     expect(paths).toContain('/tools/gst-calculator')
     expect(paths).toContain('/tools/hsn-code-finder/chapter-85')
     expect(paths).toContain('/guides/gst-invoice-format')

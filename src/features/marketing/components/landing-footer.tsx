@@ -48,6 +48,9 @@ export function LandingFooter() {
               {item.title}
             </Link>
           ))}
+          <Link className={linkClassName} to="/pricing">
+            Pricing
+          </Link>
           <Link className={linkClassName} hash="security" to="/">
             Security
           </Link>
