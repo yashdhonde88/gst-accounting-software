@@ -54,6 +54,7 @@ import {
   EditUserDialog,
   ResetPasswordDialog,
 } from '#/features/super-admin/components/super-admin-user-dialogs.tsx'
+import { SUBSCRIPTION_PLAN_LABELS } from '#/features/subscriptions/subscription-plan.ts'
 import { useTRPC } from '#/integrations/trpc/react.ts'
 import { authClient } from '#/lib/auth-client.ts'
 
@@ -225,6 +226,13 @@ function UsersTable({
                       </Badge>
                     ) : (
                       <Badge variant="neutral">Offline</Badge>
+                    )}
+                    {entry.subscriptionPlan ? (
+                      <Badge variant="default">
+                        {SUBSCRIPTION_PLAN_LABELS[entry.subscriptionPlan]} plan
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline">No plan</Badge>
                     )}
                   </div>
                 </TableCell>
@@ -720,7 +728,7 @@ export function SuperAdminConsole() {
                 value={stats?.activeSessions ?? 0}
               />
               <SummaryMetricCard
-                hint="Accounts with verified email"
+                hint={`${stats?.subscribedUsers ?? 0} with active subscription`}
                 icon={BadgeCheckIcon}
                 title="Verified accounts"
                 value={stats?.verifiedUsers ?? 0}

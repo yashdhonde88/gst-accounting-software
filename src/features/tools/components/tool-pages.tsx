@@ -1,5 +1,7 @@
 import { Link } from '@tanstack/react-router'
+import { ArrowRightIcon, LockIcon } from 'lucide-react'
 
+import { Button } from '#/components/ui/button.tsx'
 import {
   MarketingPageShell,
   PageHero,
@@ -19,6 +21,7 @@ import {
 } from '#/features/tools/components/hsn-finder.tsx'
 import { InvoiceGenerator } from '#/features/tools/components/invoice-generator.tsx'
 import { PaymentReminder } from '#/features/tools/components/payment-reminder.tsx'
+import { useToolAccess } from '#/features/tools/components/tool-access-gate.tsx'
 import { ToolCard, ToolPage } from '#/features/tools/components/tool-page.tsx'
 import { GST_RATE_PAGES } from '#/features/tools/gst-calculator-service.ts'
 import type { GstRatePage } from '#/features/tools/gst-calculator-service.ts'
@@ -28,13 +31,33 @@ import { chapterPageCopy, ratePageCopy } from '#/features/tools/tool-head.ts'
 import { TOOLS_HUB, TOOL_SLUGS } from '#/features/tools/tools-content.ts'
 
 export function ToolsHubPage() {
+  const { hasToolAccess } = useToolAccess()
+
   return (
     <MarketingPageShell>
       <PageHero crumbs={[{ label: 'Free tools' }]} headline={TOOLS_HUB.headline} intro={TOOLS_HUB.intro} />
-      <section className="mx-auto max-w-6xl px-4 pb-12" data-ui="chrome">
+      <section className="mx-auto flex max-w-6xl flex-col gap-6 px-4 pb-12" data-ui="chrome">
+        {!hasToolAccess ? (
+          <div className="flex flex-col items-start justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-(--elevation-1) sm:flex-row sm:items-center">
+            <div className="flex items-center gap-2.5 text-sm">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+                <LockIcon className="size-4" />
+              </span>
+              <span className="text-foreground">
+                Individual GST tools require an active subscription plan to unlock.
+              </span>
+            </div>
+            <Button asChild size="sm">
+              <Link to="/pricing">
+                Take a subscription plan
+                <ArrowRightIcon data-icon="inline-end" />
+              </Link>
+            </Button>
+          </div>
+        ) : null}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {TOOL_SLUGS.map((slug) => (
-            <ToolCard key={slug} slug={slug} />
+            <ToolCard key={slug} locked={!hasToolAccess} slug={slug} />
           ))}
         </div>
       </section>

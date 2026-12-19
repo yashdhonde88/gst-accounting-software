@@ -2,8 +2,10 @@ import { and, desc, eq } from 'drizzle-orm'
 
 import { getDb, openPooledDb } from '#/db/client.ts'
 import * as schema from '#/db/schema.ts'
+import { normalizeSubscriptionPlan } from '#/features/subscriptions/subscription-plan.ts'
 
 import type { AppDatabase, PooledDatabase } from '#/db/client.ts'
+import type { SubscriptionPlanId } from '#/features/subscriptions/subscription-plan.ts'
 
 export type StoredUserRecord = {
   id: string
@@ -11,8 +13,13 @@ export type StoredUserRecord = {
   email: string
   emailVerified: boolean
   image: string | null
+  subscriptionPlan: SubscriptionPlanId | null
   createdAt: Date
   updatedAt: Date
+}
+
+export type SeedUserRecord = Omit<StoredUserRecord, 'subscriptionPlan'> & {
+  subscriptionPlan?: SubscriptionPlanId | null
 }
 
 export type StoredAccountSummary = {
@@ -60,6 +67,7 @@ export interface SuperAdminStore {
     name: string
     email: string
     emailVerified: boolean
+    subscriptionPlan: SubscriptionPlanId | null
     passwordHash: string
     now: Date
   }) => Promise<StoredUserRecord>
@@ -68,6 +76,7 @@ export interface SuperAdminStore {
     name: string
     email: string
     emailVerified: boolean
+    subscriptionPlan: SubscriptionPlanId | null
     updatedAt: Date
   }) => Promise<StoredUserRecord | null>
   upsertCredentialPassword: (input: {
@@ -101,13 +110,20 @@ export class InMemorySuperAdminStore implements SuperAdminStore {
   private readonly memberships: Array<StoredMembershipSummary> = []
 
   seed(data: {
-    users?: Array<StoredUserRecord>
+    users?: Array<SeedUserRecord>
     accounts?: Array<InMemoryAccountRow>
     sessions?: Array<InMemorySessionRow>
     companies?: Array<StoredCompanySummary>
     memberships?: Array<StoredMembershipSummary>
   }) {
-    if (data.users) this.users.push(...data.users)
+    if (data.users) {
+      this.users.push(
+        ...data.users.map((entry) => ({
+          ...entry,
+          subscriptionPlan: normalizeSubscriptionPlan(entry.subscriptionPlan),
+        })),
+      )
+    }
     if (data.accounts) this.accounts.push(...data.accounts)
     if (data.sessions) this.sessions.push(...data.sessions)
     if (data.companies) this.companies.push(...data.companies)
@@ -150,6 +166,7 @@ export class InMemorySuperAdminStore implements SuperAdminStore {
     name: string
     email: string
     emailVerified: boolean
+    subscriptionPlan: SubscriptionPlanId | null
     passwordHash: string
     now: Date
   }) {
@@ -159,6 +176,7 @@ export class InMemorySuperAdminStore implements SuperAdminStore {
       email: input.email,
       emailVerified: input.emailVerified,
       image: null,
+      subscriptionPlan: input.subscriptionPlan,
       createdAt: input.now,
       updatedAt: input.now,
     }
@@ -178,6 +196,7 @@ export class InMemorySuperAdminStore implements SuperAdminStore {
     name: string
     email: string
     emailVerified: boolean
+    subscriptionPlan: SubscriptionPlanId | null
     updatedAt: Date
   }) {
     const target = this.users.find((entry) => entry.id === input.userId)
@@ -185,6 +204,7 @@ export class InMemorySuperAdminStore implements SuperAdminStore {
     target.name = input.name
     target.email = input.email
     target.emailVerified = input.emailVerified
+    target.subscriptionPlan = input.subscriptionPlan
     target.updatedAt = input.updatedAt
     return target
   }
@@ -247,6 +267,22 @@ export class InMemorySuperAdminStore implements SuperAdminStore {
   }
 }
 
+function mapStoredUserRow(row: {
+  id: string
+  name: string
+  email: string
+  emailVerified: boolean
+  image: string | null
+  subscriptionPlan: string | null
+  createdAt: Date
+  updatedAt: Date
+}): StoredUserRecord {
+  return {
+    ...row,
+    subscriptionPlan: normalizeSubscriptionPlan(row.subscriptionPlan),
+  }
+}
+
 export class DrizzleSuperAdminStore implements SuperAdminStore {
   constructor(
     private readonly database: AppDatabase,
@@ -277,6 +313,7 @@ export class DrizzleSuperAdminStore implements SuperAdminStore {
             email: schema.user.email,
             emailVerified: schema.user.emailVerified,
             image: schema.user.image,
+            subscriptionPlan: schema.user.subscriptionPlan,
             createdAt: schema.user.createdAt,
             updatedAt: schema.user.updatedAt,
           })
@@ -317,7 +354,13 @@ export class DrizzleSuperAdminStore implements SuperAdminStore {
       ],
     )
 
-    return { users, accounts, sessions, companies, memberships }
+    return {
+      users: users.map(mapStoredUserRow),
+      accounts,
+      sessions,
+      companies,
+      memberships,
+    }
   }
 
   async findUserById(userId: string) {
@@ -328,13 +371,15 @@ export class DrizzleSuperAdminStore implements SuperAdminStore {
         email: schema.user.email,
         emailVerified: schema.user.emailVerified,
         image: schema.user.image,
+        subscriptionPlan: schema.user.subscriptionPlan,
         createdAt: schema.user.createdAt,
         updatedAt: schema.user.updatedAt,
       })
       .from(schema.user)
       .where(eq(schema.user.id, userId))
       .limit(1)
-    return rows[0] ?? null
+    const row = rows.at(0)
+    return row ? mapStoredUserRow(row) : null
   }
 
   async findUserByEmail(email: string) {
@@ -345,13 +390,15 @@ export class DrizzleSuperAdminStore implements SuperAdminStore {
         email: schema.user.email,
         emailVerified: schema.user.emailVerified,
         image: schema.user.image,
+        subscriptionPlan: schema.user.subscriptionPlan,
         createdAt: schema.user.createdAt,
         updatedAt: schema.user.updatedAt,
       })
       .from(schema.user)
       .where(eq(schema.user.email, email.trim().toLowerCase()))
       .limit(1)
-    return rows[0] ?? null
+    const row = rows.at(0)
+    return row ? mapStoredUserRow(row) : null
   }
 
   async createUserWithPassword(input: {
@@ -360,6 +407,7 @@ export class DrizzleSuperAdminStore implements SuperAdminStore {
     name: string
     email: string
     emailVerified: boolean
+    subscriptionPlan: SubscriptionPlanId | null
     passwordHash: string
     now: Date
   }) {
@@ -371,6 +419,7 @@ export class DrizzleSuperAdminStore implements SuperAdminStore {
           name: input.name,
           email: input.email,
           emailVerified: input.emailVerified,
+          subscriptionPlan: input.subscriptionPlan,
           createdAt: input.now,
           updatedAt: input.now,
         })
@@ -380,6 +429,7 @@ export class DrizzleSuperAdminStore implements SuperAdminStore {
           email: schema.user.email,
           emailVerified: schema.user.emailVerified,
           image: schema.user.image,
+          subscriptionPlan: schema.user.subscriptionPlan,
           createdAt: schema.user.createdAt,
           updatedAt: schema.user.updatedAt,
         })
@@ -394,7 +444,7 @@ export class DrizzleSuperAdminStore implements SuperAdminStore {
         updatedAt: input.now,
       })
 
-      return created
+      return mapStoredUserRow(created)
     })
   }
 
@@ -403,6 +453,7 @@ export class DrizzleSuperAdminStore implements SuperAdminStore {
     name: string
     email: string
     emailVerified: boolean
+    subscriptionPlan: SubscriptionPlanId | null
     updatedAt: Date
   }) {
     const rows = await this.database
@@ -411,6 +462,7 @@ export class DrizzleSuperAdminStore implements SuperAdminStore {
         name: input.name,
         email: input.email,
         emailVerified: input.emailVerified,
+        subscriptionPlan: input.subscriptionPlan,
         updatedAt: input.updatedAt,
       })
       .where(eq(schema.user.id, input.userId))
@@ -420,11 +472,13 @@ export class DrizzleSuperAdminStore implements SuperAdminStore {
         email: schema.user.email,
         emailVerified: schema.user.emailVerified,
         image: schema.user.image,
+        subscriptionPlan: schema.user.subscriptionPlan,
         createdAt: schema.user.createdAt,
         updatedAt: schema.user.updatedAt,
       })
 
-    return rows[0] ?? null
+    const row = rows.at(0)
+    return row ? mapStoredUserRow(row) : null
   }
 
   async upsertCredentialPassword(input: {

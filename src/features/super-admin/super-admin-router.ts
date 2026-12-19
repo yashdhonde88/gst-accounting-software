@@ -2,6 +2,7 @@ import { TRPCError } from '@trpc/server'
 import { hashPassword } from 'better-auth/crypto'
 import { z } from 'zod'
 
+import { SUBSCRIPTION_PLAN_IDS } from '#/features/subscriptions/subscription-plan.ts'
 import {
   isSuperAdminEmail,
   parseSuperAdminEmails,
@@ -63,6 +64,10 @@ export const createSuperAdminRouter = (
             .min(8, 'Password must be at least 8 characters')
             .max(128),
           emailVerified: z.boolean().default(true),
+          subscriptionPlan: z
+            .enum(SUBSCRIPTION_PLAN_IDS)
+            .nullable()
+            .default(null),
         }),
       )
       .mutation(({ input }) => createSuperAdminUser(store, input, hasher)),
@@ -73,6 +78,10 @@ export const createSuperAdminRouter = (
           name: z.string().trim().min(1, 'Name is required').max(120),
           email: z.string().trim().email('Enter a valid email address'),
           emailVerified: z.boolean(),
+          subscriptionPlan: z
+            .enum(SUBSCRIPTION_PLAN_IDS)
+            .nullable()
+            .optional(),
         }),
       )
       .mutation(({ input }) => updateSuperAdminUser(store, input)),

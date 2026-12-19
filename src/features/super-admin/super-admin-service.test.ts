@@ -138,6 +138,7 @@ describe('super-admin service', () => {
       verifiedUsers: 2,
       activeSessions: 2,
       totalCompanies: 1,
+      subscribedUsers: 0,
     })
 
     const asha = dashboard.users.find((u) => u.id === 'user-1')
@@ -207,6 +208,7 @@ describe('super-admin service', () => {
       name: 'Rohan Updated',
       email: 'rohan.new@example.com',
       emailVerified: true,
+      subscriptionPlan: 'professional',
     })
 
     expect(updated).toMatchObject({
@@ -214,6 +216,7 @@ describe('super-admin service', () => {
       name: 'Rohan Updated',
       email: 'rohan.new@example.com',
       emailVerified: true,
+      subscriptionPlan: 'professional',
     })
 
     await expect(

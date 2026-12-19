@@ -94,11 +94,13 @@ describe('super-admin tRPC router', () => {
       name: 'User Renamed',
       email: 'user@brhbooks.in',
       emailVerified: true,
+      subscriptionPlan: 'standard',
     })
     const updated = (await adminCaller.superAdmin.getDashboard()).users.find(
       (u) => u.id === 'u-user',
     )
     expect(updated?.name).toBe('User Renamed')
     expect(updated?.emailVerified).toBe(true)
+    expect(updated?.subscriptionPlan).toBe('standard')
   })
 })

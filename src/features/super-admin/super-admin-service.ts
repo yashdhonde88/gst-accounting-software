@@ -2,8 +2,10 @@ import {
   isSuperAdminEmail,
   parseSuperAdminEmails,
 } from '#/features/super-admin/super-admin-auth.ts'
+import { normalizeSubscriptionPlan } from '#/features/subscriptions/subscription-plan.ts'
 import { DomainError } from '#/lib/domain-error.ts'
 
+import type { SubscriptionPlanId } from '#/features/subscriptions/subscription-plan.ts'
 import type {
   StoredUserRecord,
   SuperAdminStore,
@@ -71,6 +73,7 @@ export type SuperAdminDashboardData = {
     verifiedUsers: number
     activeSessions: number
     totalCompanies: number
+    subscribedUsers: number
   }
   users: Array<SuperAdminUserView>
   activeSessions: Array<SuperAdminSessionView>
@@ -167,6 +170,7 @@ export async function getSuperAdminDashboard(
       verifiedUsers: users.filter((u) => u.emailVerified).length,
       activeSessions: activeSessions.length,
       totalCompanies: snapshot.companies.length,
+      subscribedUsers: users.filter((u) => u.subscriptionPlan !== null).length,
     },
     users,
     activeSessions,
@@ -180,6 +184,7 @@ export async function createSuperAdminUser(
     email: string
     password: string
     emailVerified: boolean
+    subscriptionPlan?: SubscriptionPlanId | null
   },
   deps: PasswordHasher,
 ) {
@@ -201,6 +206,7 @@ export async function createSuperAdminUser(
     name,
     email,
     emailVerified: input.emailVerified,
+    subscriptionPlan: normalizeSubscriptionPlan(input.subscriptionPlan),
     passwordHash,
     now: new Date(),
   })
@@ -213,6 +219,7 @@ export async function updateSuperAdminUser(
     name: string
     email: string
     emailVerified: boolean
+    subscriptionPlan?: SubscriptionPlanId | null
   },
 ) {
   const name = input.name.trim()
@@ -231,11 +238,17 @@ export async function updateSuperAdminUser(
     throw new DuplicateUserEmailError(email)
   }
 
+  const nextPlan =
+    input.subscriptionPlan !== undefined
+      ? normalizeSubscriptionPlan(input.subscriptionPlan)
+      : target.subscriptionPlan
+
   const updated = await store.updateUser({
     userId: input.userId,
     name,
     email,
     emailVerified: input.emailVerified,
+    subscriptionPlan: nextPlan,
     updatedAt: new Date(),
   })
   if (!updated) {

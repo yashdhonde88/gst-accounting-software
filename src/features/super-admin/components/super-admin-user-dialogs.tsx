@@ -23,12 +23,66 @@ import {
 } from '#/components/ui/dialog.tsx'
 import { Input } from '#/components/ui/input.tsx'
 import { Label } from '#/components/ui/label.tsx'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#/components/ui/select.tsx'
 import { Switch } from '#/components/ui/switch.tsx'
 import { getFormErrorMessage } from '#/features/app-shell/form-error.ts'
+import {
+  SUBSCRIPTION_PLAN_IDS,
+  SUBSCRIPTION_PLAN_LABELS,
+  normalizeSubscriptionPlan,
+} from '#/features/subscriptions/subscription-plan.ts'
 import { useTRPC } from '#/integrations/trpc/react.ts'
 import { failForm } from '#/lib/form-validation.ts'
 
+import type { SubscriptionPlanId } from '#/features/subscriptions/subscription-plan.ts'
 import type { SuperAdminUserView } from '#/features/super-admin/super-admin-service.ts'
+
+const NO_PLAN_VALUE = 'none'
+
+function SubscriptionPlanField({
+  id,
+  value,
+  onChange,
+}: {
+  id: string
+  value: SubscriptionPlanId | null
+  onChange: (next: SubscriptionPlanId | null) => void
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>Subscription plan</Label>
+      <Select
+        onValueChange={(next) =>
+          onChange(next === NO_PLAN_VALUE ? null : normalizeSubscriptionPlan(next))
+        }
+        value={value ?? NO_PLAN_VALUE}
+      >
+        <SelectTrigger className="w-full" id={id}>
+          <SelectValue placeholder="Select a subscription plan" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={NO_PLAN_VALUE}>
+            No active plan (GST tools locked)
+          </SelectItem>
+          {SUBSCRIPTION_PLAN_IDS.map((planId) => (
+            <SelectItem key={planId} value={planId}>
+              {SUBSCRIPTION_PLAN_LABELS[planId]}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <span className="text-[11px] text-muted-foreground">
+        Users with an active plan unlock all individual GST tools.
+      </span>
+    </div>
+  )
+}
 
 function FormAlert({ message }: { message: string | null }) {
   if (!message) return null
@@ -69,6 +123,8 @@ export function CreateUserDialog({
   const [email, setEmail] = React.useState('')
   const [password, setPassword] = React.useState('')
   const [emailVerified, setEmailVerified] = React.useState(true)
+  const [subscriptionPlan, setSubscriptionPlan] =
+    React.useState<SubscriptionPlanId | null>(null)
   const [formError, setFormError] = React.useState<string | null>(null)
 
   React.useEffect(() => {
@@ -77,6 +133,7 @@ export function CreateUserDialog({
       setEmail('')
       setPassword('')
       setEmailVerified(true)
+      setSubscriptionPlan(null)
       setFormError(null)
     }
   }, [open])
@@ -108,6 +165,7 @@ export function CreateUserDialog({
       email: validEmail,
       password,
       emailVerified,
+      subscriptionPlan,
     })
   }
 
@@ -173,6 +231,11 @@ export function CreateUserDialog({
               onCheckedChange={setEmailVerified}
             />
           </div>
+          <SubscriptionPlanField
+            id="create-user-plan"
+            onChange={setSubscriptionPlan}
+            value={subscriptionPlan}
+          />
           <DialogFooter>
             <Button
               onClick={() => onOpenChange(false)}
@@ -204,6 +267,8 @@ export function EditUserDialog({
   const [name, setName] = React.useState('')
   const [email, setEmail] = React.useState('')
   const [emailVerified, setEmailVerified] = React.useState(false)
+  const [subscriptionPlan, setSubscriptionPlan] =
+    React.useState<SubscriptionPlanId | null>(null)
   const [formError, setFormError] = React.useState<string | null>(null)
 
   React.useEffect(() => {
@@ -211,6 +276,7 @@ export function EditUserDialog({
       setName(user.name)
       setEmail(user.email)
       setEmailVerified(user.emailVerified)
+      setSubscriptionPlan(user.subscriptionPlan)
       setFormError(null)
     }
   }, [user])
@@ -239,6 +305,7 @@ export function EditUserDialog({
       name: validName,
       email: validEmail,
       emailVerified,
+      subscriptionPlan,
     })
   }
 
@@ -290,6 +357,11 @@ export function EditUserDialog({
               onCheckedChange={setEmailVerified}
             />
           </div>
+          <SubscriptionPlanField
+            id="edit-user-plan"
+            onChange={setSubscriptionPlan}
+            value={subscriptionPlan}
+          />
           <DialogFooter>
             <Button
               onClick={() => onOpenChange(false)}

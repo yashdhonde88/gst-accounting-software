@@ -109,6 +109,7 @@ function createSampleDashboard(): SuperAdminDashboardData {
       verifiedUsers: 1,
       activeSessions: 2,
       totalCompanies: 1,
+      subscribedUsers: 0,
     },
     users: [
       {
@@ -117,6 +118,7 @@ function createSampleDashboard(): SuperAdminDashboardData {
         email: 'admin@brhbooks.in',
         emailVerified: true,
         image: null,
+        subscriptionPlan: null,
         createdAt: new Date('2026-01-01T10:00:00Z'),
         updatedAt: new Date('2026-01-02T10:00:00Z'),
         hasPasswordAccount: true,
@@ -132,6 +134,7 @@ function createSampleDashboard(): SuperAdminDashboardData {
         email: 'riya@sharmatraders.in',
         emailVerified: false,
         image: null,
+        subscriptionPlan: null,
         createdAt: new Date('2026-02-01T10:00:00Z'),
         updatedAt: new Date('2026-02-02T10:00:00Z'),
         hasPasswordAccount: true,
@@ -236,7 +239,7 @@ describe('SuperAdminConsole', () => {
     expect(screen.queryByText('Platform Owner')).toBeNull()
   })
 
-  test('supports creating, editing, resetting password, revoking sessions, and deleting a user', async () => {
+  test('supports creating and editing a user', async () => {
     renderConsole()
 
     expect(await screen.findByText('Riya Sharma')).toBeTruthy()
@@ -261,6 +264,7 @@ describe('SuperAdminConsole', () => {
         email: 'kabir@brhbooks.in',
         password: 'StrongPass123',
         emailVerified: true,
+        subscriptionPlan: null,
       })
     })
 
@@ -281,8 +285,15 @@ describe('SuperAdminConsole', () => {
         name: 'Riya Updated',
         email: 'riya-new@sharmatraders.in',
         emailVerified: false,
+        subscriptionPlan: null,
       })
     })
+  })
+
+  test('supports resetting password, revoking sessions, and deleting a user', async () => {
+    renderConsole()
+
+    expect(await screen.findByText('Riya Sharma')).toBeTruthy()
 
     fireEvent.click(
       screen.getByRole('button', {

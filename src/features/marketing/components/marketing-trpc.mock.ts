@@ -11,4 +11,17 @@ export const useTRPC = () => ({
     sendFeedback: procedure,
     sendContact: procedure,
   },
+  subscriptions: {
+    toolAccess: {
+      queryOptions: () => ({
+        queryKey: ['subscriptions', 'toolAccess'],
+        queryFn: async () => ({
+          signedIn: false,
+          hasToolAccess: false,
+          plan: null,
+          planLabel: null,
+        }),
+      }),
+    },
+  },
 })

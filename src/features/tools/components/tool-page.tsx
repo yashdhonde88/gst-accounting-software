@@ -4,6 +4,7 @@ import {
   CalculatorIcon,
   CalendarClockIcon,
   FileTextIcon,
+  LockIcon,
   MessageCircleIcon,
   SearchIcon,
   TruckIcon,
@@ -12,6 +13,7 @@ import {
 import type { CSSProperties } from 'react'
 import type * as React from 'react'
 
+import { Badge } from '#/components/ui/badge.tsx'
 import {
   Card,
   CardDescription,
@@ -26,6 +28,10 @@ import {
 } from '#/features/marketing/components/content-page-parts.tsx'
 import { LandingFaq } from '#/features/marketing/components/landing-faq.tsx'
 import { SITE } from '#/features/marketing/landing-content.ts'
+import {
+  ToolAccessGate,
+  useToolAccess,
+} from '#/features/tools/components/tool-access-gate.tsx'
 import { TOOLS, TOOL_SLUGS, toolPath } from '#/features/tools/tools-content.ts'
 import type { ToolSlug, ToolTone } from '#/features/tools/tools-content.ts'
 
@@ -47,18 +53,32 @@ const TONE_VAR: Record<ToolTone, string> = {
   banking: 'var(--banking)',
 }
 
-export function ToolCard({ slug }: { slug: ToolSlug }) {
+export function ToolCard({
+  slug,
+  locked = true,
+}: {
+  slug: ToolSlug
+  locked?: boolean
+}) {
   const tool = TOOLS[slug]
   const Icon = TOOL_ICON[slug]
   return (
     <Link className="group rounded-[var(--radius-hero)] outline-none focus-visible:ring-2 focus-visible:ring-ring/30" to={toolPath(slug)}>
       <Card className="h-full transition-shadow group-hover:shadow-(--elevation-2)" size="hero">
         <CardHeader>
-          <div
-            className="icon-duotone mb-2 grid size-10 place-items-center rounded-full bg-[color-mix(in_oklch,var(--icon-tone)_16%,transparent)]"
-            style={{ '--icon-tone': TONE_VAR[tool.tone] } as CSSProperties}
-          >
-            <Icon className="size-5" data-icon-stroke="" style={{ color: TONE_VAR[tool.tone] }} />
+          <div className="mb-2 flex items-start justify-between gap-2">
+            <div
+              className="icon-duotone grid size-10 place-items-center rounded-full bg-[color-mix(in_oklch,var(--icon-tone)_16%,transparent)]"
+              style={{ '--icon-tone': TONE_VAR[tool.tone] } as CSSProperties}
+            >
+              <Icon className="size-5" data-icon-stroke="" style={{ color: TONE_VAR[tool.tone] }} />
+            </div>
+            {locked ? (
+              <Badge variant="outline">
+                <LockIcon data-icon="inline-start" />
+                Locked
+              </Badge>
+            ) : null}
           </div>
           <CardTitle className="text-base">{tool.name}</CardTitle>
           <CardDescription className="text-sm">{tool.summary}</CardDescription>
@@ -84,6 +104,7 @@ export function ToolPage({
   belowArticle?: React.ReactNode
 }) {
   const tool = TOOLS[slug]
+  const { hasToolAccess, isPending, signedIn } = useToolAccess()
   const crumbs = [
     { label: 'Free tools', to: '/tools' as const },
     extraCrumb ? { label: tool.name, to: toolPath(slug) } : { label: tool.name },
@@ -93,16 +114,25 @@ export function ToolPage({
   return (
     <MarketingPageShell>
       <PageHero crumbs={crumbs} headline={headline ?? tool.headline} intro={intro ?? tool.intro} />
-      <section className="mx-auto max-w-6xl px-4 pb-8">{children}</section>
+      <section className="mx-auto max-w-6xl px-4 pb-8">
+        <ToolAccessGate
+          hasToolAccess={hasToolAccess}
+          isPending={isPending}
+          signedIn={signedIn}
+          toolName={tool.name}
+        >
+          {children}
+        </ToolAccessGate>
+      </section>
       <ProductPitch body={tool.productPitch} title={`Do this every day in ${SITE.name}`} />
       <ArticleSections sections={tool.sections} />
       {belowArticle}
       <LandingFaq align="start" id="faq" items={tool.faq} title={`${tool.name}: common questions`} />
       <section className="mx-auto max-w-6xl px-4 pb-16" data-ui="chrome">
-        <h2 className="font-heading text-xl font-semibold tracking-tight">More free GST tools</h2>
+        <h2 className="font-heading text-xl font-semibold tracking-tight">More GST tools</h2>
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {TOOL_SLUGS.filter((other) => other !== slug).map((other) => (
-            <ToolCard key={other} slug={other} />
+            <ToolCard key={other} locked={!hasToolAccess} slug={other} />
           ))}
         </div>
       </section>
