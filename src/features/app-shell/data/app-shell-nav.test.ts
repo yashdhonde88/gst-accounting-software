@@ -163,6 +163,50 @@ describe('Masters submenus', () => {
   })
 })
 
+describe('Accounts section', () => {
+  test('replaces Payments & banking with Receipt, Payment, and Expenses', () => {
+    expect(
+      appNav.some(
+        (section) =>
+          section.kind === 'group' && section.label === 'Payments & banking',
+      ),
+    ).toBe(false)
+
+    const accounts = appNav.find(
+      (section) => section.kind === 'group' && section.label === 'Accounts',
+    )
+    expect(accounts?.kind).toBe('group')
+    if (!accounts || accounts.kind !== 'group') return
+
+    expect(accounts.items.map((item) => item.label)).toEqual([
+      'Receipt',
+      'Payment',
+      'Expenses',
+    ])
+    expect(
+      isAppNavPathActive('/app/payments', '/app/payments', {
+        mode: 'receipts',
+      }),
+    ).toBe(true)
+    expect(
+      isAppNavPathActive(
+        '/app/payments',
+        '/app/payments',
+        { mode: 'payments' },
+        { mode: 'payments' },
+      ),
+    ).toBe(true)
+    expect(
+      isAppNavPathActive(
+        '/app/payments',
+        '/app/payments',
+        { mode: 'receipts' },
+        { mode: 'payments' },
+      ),
+    ).toBe(false)
+  })
+})
+
 describe('Ask AI entry', () => {
   test('sits at the top of the sidebar for members who can view reports', () => {
     expect(filterAppNav(appNav, ['view_reports'])[0]).toMatchObject({

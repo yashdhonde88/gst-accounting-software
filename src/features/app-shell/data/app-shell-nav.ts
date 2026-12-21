@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 import {
   ArchiveIcon,
+  ArrowUpRightIcon,
   BanknoteIcon,
   BookOpenIcon,
   BookUserIcon,
@@ -16,7 +17,6 @@ import {
   FileBarChartIcon,
   FileSignatureIcon,
   FileTextIcon,
-  LandmarkIcon,
   LayoutDashboardIcon,
   ListTreeIcon,
   PackageCheckIcon,
@@ -162,19 +162,20 @@ export const appNav: Array<AppNavSection> = [
   },
   {
     kind: 'group',
-    label: 'Payments & banking',
+    label: 'Accounts',
     icon: WalletIcon,
     items: [
       {
-        label: 'Receipts & payments',
+        label: 'Receipt',
         path: '/app/payments',
+        search: { mode: 'receipts' },
         icon: BanknoteIcon,
       },
       {
-        label: 'Bank reconciliation',
-        path: '/app/bank-reconciliation',
-        icon: LandmarkIcon,
-        requiredCapability: 'reconcile_bank',
+        label: 'Payment',
+        path: '/app/payments',
+        search: { mode: 'payments' },
+        icon: ArrowUpRightIcon,
       },
       { label: 'Expenses', path: '/app/expenses', icon: CreditCardIcon },
     ],
@@ -356,6 +357,13 @@ export function isAppNavPathActive(
 
   if (itemSearch) {
     if (normalizedPathname !== path) return false
+    if (
+      path === '/app/payments' &&
+      itemSearch.mode === 'receipts' &&
+      !search.mode
+    ) {
+      return true
+    }
     return Object.entries(itemSearch).every(
       ([key, value]) => search[key] === value,
     )
