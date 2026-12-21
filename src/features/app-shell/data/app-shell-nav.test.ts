@@ -87,6 +87,12 @@ describe('appNav icons', () => {
 
 describe('Masters submenus', () => {
   test('includes Inventory and Account groups with all required account master entries', () => {
+    expect(
+      appNav.some(
+        (section) => section.kind === 'group' && section.label === 'Inventory',
+      ),
+    ).toBe(false)
+
     const masters = appNav.find(
       (section) => section.kind === 'group' && section.label === 'Masters',
     )

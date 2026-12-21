@@ -5,7 +5,6 @@ import {
   BookOpenIcon,
   BookUserIcon,
   BoxIcon,
-  BoxesIcon,
   BriefcaseBusinessIcon,
   Building2Icon,
   BuildingIcon,
@@ -18,11 +17,9 @@ import {
   FileSignatureIcon,
   FileTextIcon,
   LandmarkIcon,
-  LayersIcon,
   LayoutDashboardIcon,
   ListTreeIcon,
   PackageCheckIcon,
-  PackageIcon,
   ReceiptIcon,
   ReceiptIndianRupeeIcon,
   ReceiptTextIcon,
@@ -40,7 +37,6 @@ import {
   UserRoundIcon,
   UsersIcon,
   WalletIcon,
-  WarehouseIcon,
   WrenchIcon,
 } from 'lucide-react'
 
@@ -181,16 +177,6 @@ export const appNav: Array<AppNavSection> = [
         requiredCapability: 'reconcile_bank',
       },
       { label: 'Expenses', path: '/app/expenses', icon: CreditCardIcon },
-    ],
-  },
-  {
-    kind: 'group',
-    label: 'Inventory',
-    icon: BoxesIcon,
-    items: [
-      { label: 'Items', path: '/app/masters/items', icon: PackageIcon },
-      { label: 'Godowns', path: '/app/masters/godowns', icon: WarehouseIcon },
-      { label: 'Stock', path: '/app/inventory', icon: LayersIcon },
     ],
   },
   {
