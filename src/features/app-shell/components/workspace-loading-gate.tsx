@@ -5,6 +5,7 @@ import { Skeleton } from '#/components/ui/skeleton.tsx'
 import { ErrorState } from '#/features/app-shell/components/error-state.tsx'
 import { useWorkspace } from '#/features/app-shell/workspace-context.tsx'
 import { sessionGateAction } from '#/features/app-shell/session-gate.ts'
+import { buildAuthRedirectSearch } from '#/features/auth/auth-redirect.ts'
 import { authClient } from '#/lib/auth-client.ts'
 
 function WorkspacePageSkeleton() {
@@ -42,7 +43,15 @@ export function WorkspaceLoadingGate({
 
   React.useEffect(() => {
     if (action === 'login') {
-      void navigate({ to: '/login' })
+      const currentPath =
+        typeof window !== 'undefined'
+          ? `${window.location.pathname}${window.location.search}`
+          : undefined
+      void navigate({
+        to: '/login',
+        search: buildAuthRedirectSearch(currentPath),
+        replace: true,
+      })
     }
     if (action === 'ready') {
       setRetries(0)
@@ -58,7 +67,16 @@ export function WorkspaceLoadingGate({
 
   const needsCompany = errorAction === 'onboarding' && !company
   React.useEffect(() => {
-    if (needsCompany) void navigate({ to: '/onboarding' })
+    if (!needsCompany) return
+    const currentPath =
+      typeof window !== 'undefined' && window.location.pathname !== '/app/dashboard'
+        ? `${window.location.pathname}${window.location.search}`
+        : undefined
+    void navigate({
+      to: '/onboarding',
+      search: buildAuthRedirectSearch(currentPath),
+      replace: true,
+    })
   }, [needsCompany, navigate])
 
   if (action !== 'ready' || !accountId) {

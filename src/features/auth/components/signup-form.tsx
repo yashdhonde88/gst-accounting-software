@@ -1,8 +1,20 @@
 import * as React from 'react'
-import { useMutation } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
+import { toast } from 'sonner'
 
 import { trackEvent } from '#/features/analytics/events.ts'
+import { clearAppAccess } from '#/features/app-shell/app-access.ts'
+import {
+  buildAuthRedirectSearch,
+  consumeAuthReturnPath,
+  notifyAuthStateChanged,
+  parseInternalPath,
+  peekAuthReturnPath,
+  readRedirectFromSearch,
+  sanitizeRedirectPath,
+  shouldReturnDirectlyAfterSignup,
+} from '#/features/auth/auth-redirect.ts'
 import { Button } from '#/components/ui/button.tsx'
 import { Checkbox } from '#/components/ui/checkbox.tsx'
 import { Input } from '#/components/ui/input.tsx'
@@ -33,7 +45,24 @@ function signupErrorMessage(error: { message?: string }) {
 
 export function SignupForm() {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const trpc = useTRPC()
+  const search = useRouterState({
+    select: (state) => state.location.search,
+  })
+  const searchRedirect = readRedirectFromSearch(search)
+  const initialDestination = React.useMemo(
+    () =>
+      sanitizeRedirectPath(
+        searchRedirect ?? peekAuthReturnPath(),
+        '/app/dashboard',
+      ),
+    [searchRedirect],
+  )
+  const loginSearch = React.useMemo(
+    () => buildAuthRedirectSearch(searchRedirect),
+    [searchRedirect],
+  )
   const [name, setName] = React.useState('')
   const [email, setEmail] = React.useState('')
   const [password, setPassword] = React.useState('')
@@ -48,8 +77,8 @@ export function SignupForm() {
     setIsSubmitting(true)
 
     const result = await authClient.signUp.email({
-      name,
-      email,
+      name: name.trim(),
+      email: email.trim(),
       password,
     })
 
@@ -64,8 +93,34 @@ export function SignupForm() {
       // The account exists either way; the in-app prompt asks again if this fails.
       await optIn.mutateAsync({ enabled: true }).catch(() => undefined)
     }
+
+    const returnPath = consumeAuthReturnPath()
+    const explicitTarget = searchRedirect ?? returnPath
+    notifyAuthStateChanged(true)
+    clearAppAccess(queryClient)
+    await queryClient.invalidateQueries()
+
     setIsSubmitting(false)
-    void navigate({ to: '/onboarding' })
+    toast.success('Account created')
+
+    if (explicitTarget && shouldReturnDirectlyAfterSignup(explicitTarget)) {
+      const parsedTarget = parseInternalPath(explicitTarget)
+      void navigate({
+        to: parsedTarget.to,
+        search: parsedTarget.search as never,
+        hash: parsedTarget.hash,
+        replace: true,
+      })
+      return
+    }
+
+    void navigate({
+      to: '/onboarding',
+      search: buildAuthRedirectSearch(
+        explicitTarget === '/app/dashboard' ? undefined : explicitTarget,
+      ),
+      replace: true,
+    })
   }
 
   return (
@@ -77,6 +132,7 @@ export function SignupForm() {
         <AuthFieldGroup htmlFor="signup-name" label="Full name">
           <Input
             autoComplete="name"
+            autoFocus
             id="signup-name"
             onChange={(event) => setName(event.target.value)}
             placeholder="Your full name"
@@ -128,13 +184,17 @@ export function SignupForm() {
         {SHOW_GOOGLE_AUTH ? (
           <>
             <AuthDivider />
-            <GoogleSignInButton label="Sign up with Google" />
+            <GoogleSignInButton
+              callbackURL={initialDestination}
+              label="Sign up with Google"
+            />
           </>
         ) : null}
         <AuthFooterText>
           Already have an account?{' '}
           <Link
             className="font-medium text-foreground underline-offset-4 hover:underline"
+            search={loginSearch}
             to="/login"
           >
             Sign in

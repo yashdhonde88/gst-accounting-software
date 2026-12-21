@@ -2,10 +2,18 @@ import * as React from 'react'
 
 import { Button } from '#/components/ui/button.tsx'
 import { toast } from 'sonner'
+import { sanitizeRedirectPath } from '#/features/auth/auth-redirect.ts'
 import { authClient } from '#/lib/auth-client.ts'
 
-export function GoogleSignInButton({ label }: { label: string }) {
+export function GoogleSignInButton({
+  label,
+  callbackURL,
+}: {
+  label: string
+  callbackURL?: string
+}) {
   const [isPending, setIsPending] = React.useState(false)
+  const safeCallbackUrl = sanitizeRedirectPath(callbackURL, '/app/dashboard')
 
   async function handleGoogle() {
     setIsPending(true)
@@ -14,7 +22,7 @@ export function GoogleSignInButton({ label }: { label: string }) {
       // configured, which is the default state of a fresh clone.
       const { error } = await authClient.signIn.social({
         provider: 'google',
-        callbackURL: '/app/dashboard',
+        callbackURL: safeCallbackUrl,
       })
       if (error) {
         toast.error('Google sign-in is unavailable. Use email and password.')

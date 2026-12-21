@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import * as React from 'react'
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
+import { toast } from 'sonner'
 import {
   Building2Icon,
   ChevronRightIcon,
@@ -61,6 +62,11 @@ import { CommandPalette } from '#/features/app-shell/components/command-palette.
 import { useTheme } from '#/features/app-shell/use-theme.ts'
 import { useWorkspace } from '#/features/app-shell/workspace-context.tsx'
 import { clearAppAccess } from '#/features/app-shell/app-access.ts'
+import { WORKSPACE_COMPANY_KEY } from '#/features/app-shell/workspace.ts'
+import {
+  clearAuthReturnPath,
+  notifyAuthStateChanged,
+} from '#/features/auth/auth-redirect.ts'
 import { useQuickActionShortcuts } from '#/features/app-shell/components/quick-actions.tsx'
 import { HelpMenu } from '#/features/support/components/help-menu.tsx'
 import { useAskAiShortcut } from '#/features/assistant/components/use-ask-ai-shortcut.ts'
@@ -195,8 +201,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   async function handleSignOut() {
     await authClient.signOut()
+    lastSessionRef.current = undefined
+    lastCompanyRef.current = undefined
+    if (typeof window !== 'undefined') {
+      window.localStorage.removeItem(WORKSPACE_COMPANY_KEY)
+    }
     clearAppAccess(queryClient)
-    void navigate({ to: '/login' })
+    queryClient.clear()
+    clearAuthReturnPath()
+    notifyAuthStateChanged(false)
+    toast.success('Signed out')
+    void navigate({ to: '/login', replace: true })
   }
 
   const scrollRef = React.useRef<HTMLDivElement>(null)

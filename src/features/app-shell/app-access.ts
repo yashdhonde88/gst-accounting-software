@@ -29,6 +29,10 @@ export async function ensureAppAccess(
   return access
 }
 
+export function setAppAccessGranted(queryClient: QueryClient) {
+  queryClient.setQueryData<AppAccess>(APP_ACCESS_KEY, 'ok')
+}
+
 export function clearAppAccess(queryClient: QueryClient) {
   queryClient.removeQueries({ queryKey: APP_ACCESS_KEY })
 }

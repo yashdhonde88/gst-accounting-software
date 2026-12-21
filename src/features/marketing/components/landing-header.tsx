@@ -3,6 +3,10 @@ import { Link } from '@tanstack/react-router'
 import { MenuIcon, XIcon } from 'lucide-react'
 
 import { Button } from '#/components/ui/button.tsx'
+import {
+  clearAuthReturnPath,
+  subscribeAuthStateChanged,
+} from '#/features/auth/auth-redirect.ts'
 import { NAV_LINKS, SITE } from '#/features/marketing/landing-content.ts'
 import { authClient } from '#/lib/auth-client.ts'
 
@@ -16,6 +20,10 @@ export function LandingHeader() {
 
   React.useEffect(() => {
     let cancelled = false
+    const unsubscribe = subscribeAuthStateChanged((nextHasSession) => {
+      lastKnownHasSession = nextHasSession
+      if (!cancelled) setHasSession(nextHasSession)
+    })
     authClient.getSession().then(
       (session) => {
         lastKnownHasSession = Boolean(session.data)
@@ -26,6 +34,7 @@ export function LandingHeader() {
     )
     return () => {
       cancelled = true
+      unsubscribe()
     }
   }, [])
 
@@ -67,10 +76,14 @@ export function LandingHeader() {
           ) : (
             <>
               <Button asChild className="hidden sm:inline-flex" size="sm" variant="ghost">
-                <Link to="/login">Sign in</Link>
+                <Link onClick={() => clearAuthReturnPath()} to="/login">
+                  Sign in
+                </Link>
               </Button>
               <Button asChild size="sm">
-                <Link to="/signup">Start free</Link>
+                <Link onClick={() => clearAuthReturnPath()} to="/signup">
+                  Start free
+                </Link>
               </Button>
             </>
           )}

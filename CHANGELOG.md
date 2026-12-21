@@ -15,6 +15,7 @@ built. Never include customer names, balances or other real data.
 
 ### Added
 
+- Preserved intended return destinations across sign-in, sign-up, onboarding, and invitations (so signing in from a locked free tool, invite link, or app page takes you straight back where you left off), and cleared session/workspace caches cleanly when switching accounts or signing out.
 - Added plan purchase and renewal tracking to Super Admin (billing cycle, purchase/expiry dates, payment reference, status, and recorded revenue) along with self-serve plan requests for signed-in users on the Pricing page.
 - Locked individual GST tools for signed-out visitors with a registration prompt and automatically unlocked all 7 free tools once signed up or signed in, with optional plan upgrades managed in Super Admin.
 - Added a Pricing page (`/pricing`) with Free through Ultimate INR plans, monthly/annual billing toggle, modular add-ons, full feature comparison table, and billing FAQ, linked from the header, footer, and Billing menu.

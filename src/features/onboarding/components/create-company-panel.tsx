@@ -1,10 +1,16 @@
 import * as React from 'react'
-import { useMutation } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { trackEvent } from '#/features/analytics/events.ts'
+import { setAppAccessGranted } from '#/features/app-shell/app-access.ts'
+import {
+  parseInternalPath,
+  readRedirectFromSearch,
+  sanitizeRedirectPath,
+} from '#/features/auth/auth-redirect.ts'
 import { FIRST_INVOICE_PATH } from '#/features/dashboard/setup-checklist.ts'
 import { Button } from '#/components/ui/button.tsx'
 import {
@@ -49,7 +55,15 @@ const steps = ['Company', 'Tax & books', 'Business type'] as const
 
 export function CreateCompanyPanel() {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const trpc = useTRPC()
+  const search = useRouterState({
+    select: (state) => state.location.search,
+  })
+  const redirectTarget = sanitizeRedirectPath(
+    readRedirectFromSearch(search),
+    FIRST_INVOICE_PATH,
+  )
   const createWithSetup = useMutation(
     trpc.companies.createWithSetup.mutationOptions(),
   )
@@ -98,7 +112,16 @@ export function CreateCompanyPanel() {
       })
       trackEvent('company_created')
       window.localStorage.setItem(WORKSPACE_COMPANY_KEY, result.company.id)
-      void navigate({ to: FIRST_INVOICE_PATH })
+      setAppAccessGranted(queryClient)
+      await queryClient.invalidateQueries({ queryKey: ['workspace'] })
+      toast.success('Workspace ready')
+      const parsed = parseInternalPath(redirectTarget, FIRST_INVOICE_PATH)
+      void navigate({
+        to: parsed.to,
+        search: parsed.search as never,
+        hash: parsed.hash,
+        replace: true,
+      })
     } catch (err) {
       toastActionError(err, 'Unable to create company')
     }
@@ -140,6 +163,7 @@ export function CreateCompanyPanel() {
                   Legal name
                 </Label>
                 <Input
+                  autoFocus
                   id="ob-legal"
                   onChange={(event) => setLegalName(event.target.value)}
                   placeholder="As on your GST registration"

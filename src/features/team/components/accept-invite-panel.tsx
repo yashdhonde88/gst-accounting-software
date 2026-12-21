@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 
 import { toast } from 'sonner'
@@ -12,12 +12,14 @@ import {
   CardHeader,
   CardTitle,
 } from '#/components/ui/card.tsx'
+import { setAppAccessGranted } from '#/features/app-shell/app-access.ts'
 import { toastActionError } from '#/features/app-shell/form-error.ts'
 import { WORKSPACE_COMPANY_KEY } from '#/features/app-shell/workspace.ts'
 import { useTRPC } from '#/integrations/trpc/react.ts'
 
 export function AcceptInvitePanel() {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const trpc = useTRPC()
   const { token } = useSearch({ from: '/accept-invite' })
   const acceptInvite = useMutation(trpc.team.acceptInvite.mutationOptions())
@@ -30,7 +32,10 @@ export function AcceptInvitePanel() {
     try {
       const result = await acceptInvite.mutateAsync({ token })
       window.localStorage.setItem(WORKSPACE_COMPANY_KEY, result.companyId)
-      void navigate({ to: '/app/dashboard' })
+      setAppAccessGranted(queryClient)
+      await queryClient.invalidateQueries({ queryKey: ['workspace'] })
+      toast.success('Joined company workspace')
+      void navigate({ to: '/app/dashboard', replace: true })
     } catch (err) {
       toastActionError(err, 'Unable to accept invite')
     }

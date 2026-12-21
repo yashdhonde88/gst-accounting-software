@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { ArrowRightIcon, LockIcon } from 'lucide-react'
 
 import { Button } from '#/components/ui/button.tsx'
+import { saveAuthReturnPath } from '#/features/auth/auth-redirect.ts'
 import {
   MarketingPageShell,
   PageHero,
@@ -49,13 +50,15 @@ export function ToolsHubPage() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button asChild size="sm">
-                <Link to="/signup">
+                <Link onClick={() => saveAuthReturnPath()} to="/signup">
                   Sign up free
                   <ArrowRightIcon data-icon="inline-end" />
                 </Link>
               </Button>
               <Button asChild size="sm" variant="outline">
-                <Link to="/login">Sign in</Link>
+                <Link onClick={() => saveAuthReturnPath()} to="/login">
+                  Sign in
+                </Link>
               </Button>
             </div>
           </div>

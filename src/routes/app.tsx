@@ -10,6 +10,7 @@ import { WorkspaceLoadingGate } from '#/features/app-shell/components/workspace-
 import { WorkspaceProvider } from '#/features/app-shell/workspace-context.tsx'
 import { trpcClient } from '#/integrations/tanstack-query/root-provider.tsx'
 import { ensureAppAccess } from '#/features/app-shell/app-access.ts'
+import { buildAuthRedirectSearch } from '#/features/auth/auth-redirect.ts'
 import { authClient } from '#/lib/auth-client.ts'
 import { noindexHead } from '#/lib/seo.ts'
 
@@ -36,11 +37,20 @@ export const Route = createFileRoute('/app')({
       return
     }
 
+    const returnUrl = `${location.pathname}${location.searchStr}`
     if (access === 'login') {
-      throw redirect({ to: '/login' })
+      throw redirect({
+        to: '/login',
+        search: buildAuthRedirectSearch(returnUrl),
+      })
     }
     if (access === 'onboarding') {
-      throw redirect({ to: '/onboarding' })
+      throw redirect({
+        to: '/onboarding',
+        search: buildAuthRedirectSearch(
+          location.pathname === '/app/dashboard' ? undefined : returnUrl,
+        ),
+      })
     }
   },
   component: AppLayoutRoute,

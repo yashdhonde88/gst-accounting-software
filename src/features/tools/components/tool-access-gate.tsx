@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from '#/components/ui/card.tsx'
+import { saveAuthReturnPath } from '#/features/auth/auth-redirect.ts'
 import { useTRPC } from '#/integrations/trpc/react.ts'
 import { authClient } from '#/lib/auth-client.ts'
 
@@ -89,13 +90,15 @@ export function ToolAccessGate({
           <CardContent className="flex flex-col gap-4">
             <div className="flex flex-col gap-2 sm:flex-row">
               <Button asChild className="flex-1" size="lg">
-                <Link to="/signup">
+                <Link onClick={() => saveAuthReturnPath()} to="/signup">
                   Sign up free
                   <ArrowRightIcon data-icon="inline-end" />
                 </Link>
               </Button>
               <Button asChild className="flex-1" size="lg" variant="outline">
-                <Link to="/login">Sign in</Link>
+                <Link onClick={() => saveAuthReturnPath()} to="/login">
+                  Sign in
+                </Link>
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">

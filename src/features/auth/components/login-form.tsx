@@ -1,8 +1,23 @@
 import * as React from 'react'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
+import { toast } from 'sonner'
 
 import { Button } from '#/components/ui/button.tsx'
 import { Input } from '#/components/ui/input.tsx'
+import {
+  clearAppAccess,
+  setAppAccessGranted,
+} from '#/features/app-shell/app-access.ts'
+import {
+  buildAuthRedirectSearch,
+  consumeAuthReturnPath,
+  notifyAuthStateChanged,
+  parseInternalPath,
+  peekAuthReturnPath,
+  readRedirectFromSearch,
+  sanitizeRedirectPath,
+} from '#/features/auth/auth-redirect.ts'
 import {
   AuthDivider,
   AuthFieldGroup,
@@ -13,10 +28,28 @@ import {
 import { GoogleSignInButton } from '#/features/auth/components/google-sign-in-button.tsx'
 import { SHOW_GOOGLE_AUTH } from '#/features/auth/google-auth.ts'
 import { formatSignInErrorMessage } from '#/features/auth/sign-in-error.ts'
+import { trpcClient } from '#/integrations/tanstack-query/root-provider.tsx'
 import { authClient } from '#/lib/auth-client.ts'
 
 export function LoginForm() {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const search = useRouterState({
+    select: (state) => state.location.search,
+  })
+  const searchRedirect = readRedirectFromSearch(search)
+  const destination = React.useMemo(
+    () =>
+      sanitizeRedirectPath(
+        searchRedirect ?? peekAuthReturnPath(),
+        '/app/dashboard',
+      ),
+    [searchRedirect],
+  )
+  const signupSearch = React.useMemo(
+    () => buildAuthRedirectSearch(searchRedirect),
+    [searchRedirect],
+  )
   const [email, setEmail] = React.useState('')
   const [password, setPassword] = React.useState('')
   const [error, setError] = React.useState<string | null>(null)
@@ -32,14 +65,52 @@ export function LoginForm() {
       password,
     })
 
-    setIsSubmitting(false)
-
     if (result.error) {
+      setIsSubmitting(false)
       setError(formatSignInErrorMessage(result.error))
       return
     }
 
-    void navigate({ to: '/app/dashboard' })
+    const returnPath = consumeAuthReturnPath()
+    const target = sanitizeRedirectPath(
+      searchRedirect ?? returnPath,
+      '/app/dashboard',
+    )
+
+    notifyAuthStateChanged(true)
+    clearAppAccess(queryClient)
+    await queryClient.invalidateQueries()
+
+    if (target === '/app/dashboard' || target.startsWith('/app/')) {
+      try {
+        const companies = await trpcClient.companies.list.query()
+        if (companies.length === 0) {
+          setIsSubmitting(false)
+          toast.success('Signed in')
+          void navigate({
+            to: '/onboarding',
+            search: buildAuthRedirectSearch(
+              target === '/app/dashboard' ? undefined : target,
+            ),
+            replace: true,
+          })
+          return
+        }
+        setAppAccessGranted(queryClient)
+      } catch {
+        // Let the /app route guard or WorkspaceLoadingGate handle retry cleanly.
+      }
+    }
+
+    setIsSubmitting(false)
+    toast.success('Signed in')
+    const parsedTarget = parseInternalPath(target)
+    void navigate({
+      to: parsedTarget.to,
+      search: parsedTarget.search as never,
+      hash: parsedTarget.hash,
+      replace: true,
+    })
   }
 
   return (
@@ -51,6 +122,7 @@ export function LoginForm() {
         <AuthFieldGroup htmlFor="login-email" label="Email">
           <Input
             autoComplete="email"
+            autoFocus
             id="login-email"
             onChange={(event) => setEmail(event.target.value)}
             placeholder="you@business.com"
@@ -91,13 +163,17 @@ export function LoginForm() {
         {SHOW_GOOGLE_AUTH ? (
           <>
             <AuthDivider />
-            <GoogleSignInButton label="Continue with Google" />
+            <GoogleSignInButton
+              callbackURL={destination}
+              label="Continue with Google"
+            />
           </>
         ) : null}
         <AuthFooterText>
           Need an account?{' '}
           <Link
             className="font-medium text-foreground underline-offset-4 hover:underline"
+            search={signupSearch}
             to="/signup"
           >
             Create one

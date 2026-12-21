@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
+import { toast } from 'sonner'
 
 import { Button } from '#/components/ui/button.tsx'
 import { Input } from '#/components/ui/input.tsx'
@@ -45,7 +46,8 @@ export function ResetPasswordForm() {
       return
     }
 
-    void navigate({ to: '/login' })
+    toast.success('Password updated. Sign in with your new password.')
+    void navigate({ to: '/login', replace: true })
   }
 
   return (
@@ -57,6 +59,7 @@ export function ResetPasswordForm() {
         <AuthFieldGroup htmlFor="reset-password" label="New password">
           <Input
             autoComplete="new-password"
+            autoFocus
             id="reset-password"
             minLength={8}
             onChange={(event) => setPassword(event.target.value)}

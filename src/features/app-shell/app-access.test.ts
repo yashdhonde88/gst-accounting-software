@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest'
 import {
   clearAppAccess,
   ensureAppAccess,
+  setAppAccessGranted,
 } from '#/features/app-shell/app-access.ts'
 
 function deps(overrides: { session?: boolean; companies?: number } = {}) {
@@ -57,5 +58,14 @@ describe('ensureAppAccess', () => {
     clearAppAccess(queryClient)
     await ensureAppAccess(queryClient, check)
     expect(check.calls.session).toBe(2)
+  })
+
+  test('setAppAccessGranted primes access cache for post-login navigation', async () => {
+    const queryClient = new QueryClient()
+    const check = deps()
+
+    setAppAccessGranted(queryClient)
+    expect(await ensureAppAccess(queryClient, check)).toBe('ok')
+    expect(check.calls).toEqual({ session: 0, companies: 0 })
   })
 })

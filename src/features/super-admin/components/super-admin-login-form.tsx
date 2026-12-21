@@ -11,6 +11,8 @@ import {
 import { Badge } from '#/components/ui/badge.tsx'
 import { Button } from '#/components/ui/button.tsx'
 import { Input } from '#/components/ui/input.tsx'
+import { WORKSPACE_COMPANY_KEY } from '#/features/app-shell/workspace.ts'
+import { notifyAuthStateChanged } from '#/features/auth/auth-redirect.ts'
 import {
   AuthFieldGroup,
   AuthFooterText,
@@ -69,6 +71,7 @@ export function SuperAdminLoginForm() {
       )
       setIsSubmitting(false)
       if (status.isSuperAdmin) {
+        notifyAuthStateChanged(true)
         void navigate({ to: '/super-admin' })
       }
     } catch {
@@ -81,7 +84,11 @@ export function SuperAdminLoginForm() {
     setIsSwitchingAccount(true)
     setError(null)
     await authClient.signOut()
+    if (typeof window !== 'undefined') {
+      window.localStorage.removeItem(WORKSPACE_COMPANY_KEY)
+    }
     queryClient.clear()
+    notifyAuthStateChanged(false)
     setPassword('')
     setIsSwitchingAccount(false)
   }
@@ -201,6 +208,7 @@ export function SuperAdminLoginForm() {
         <AuthFieldGroup htmlFor="super-admin-email" label="Super Admin email">
           <Input
             autoComplete="email"
+            autoFocus
             id="super-admin-email"
             onChange={(event) => setEmail(event.target.value)}
             placeholder="admin@brhbooks.in"
