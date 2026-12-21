@@ -10,6 +10,14 @@ import { toast } from 'sonner'
 
 import { Button } from '#/components/ui/button.tsx'
 import { DatePicker } from '#/components/ui/date-picker.tsx'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '#/components/ui/dialog.tsx'
 import { Input } from '#/components/ui/input.tsx'
 import { Label } from '#/components/ui/label.tsx'
 import {
@@ -20,14 +28,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '#/components/ui/select.tsx'
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from '#/components/ui/sheet.tsx'
 import {
   Table,
   TableBody,
@@ -249,18 +249,18 @@ export function PaymentVoucherSheet({
   const title = kind === 'receipt' ? 'New receipt' : 'New payment'
 
   return (
-    <Sheet onOpenChange={onOpenChange} open={open}>
-      <SheetContent className="w-full gap-0 overflow-y-auto data-[side=right]:sm:max-w-xl">
-        <SheetHeader>
-          <SheetTitle>{title}</SheetTitle>
-          <SheetDescription>
+    <Dialog onOpenChange={onOpenChange} open={open}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>
             {kind === 'receipt'
               ? 'Money received from a customer.'
               : 'Money paid to a supplier.'}
-          </SheetDescription>
-        </SheetHeader>
+          </DialogDescription>
+        </DialogHeader>
         <form
-          className="flex flex-1 flex-col gap-4 px-6"
+          className="flex flex-col gap-4"
           id="payment-voucher-form"
           onSubmit={handleSubmit}
         >
@@ -473,7 +473,7 @@ export function PaymentVoucherSheet({
             />
           </div>
         </form>
-        <SheetFooter>
+        <DialogFooter>
           <Button
             disabled={post.isPending || documentsLoading}
             form="payment-voucher-form"
@@ -481,8 +481,8 @@ export function PaymentVoucherSheet({
           >
             {kind === 'receipt' ? 'Save receipt' : 'Save payment'}
           </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
