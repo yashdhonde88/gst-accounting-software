@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'vitest'
 
-import { createItem, updateItem } from '#/features/inventory/item-service.ts'
+import {
+  InvalidItemError,
+  computeDiscountedSaleRate,
+  createItem,
+  updateItem,
+} from '#/features/inventory/item-service.ts'
 import type {
   ItemRecord,
   ItemRepository,
@@ -70,6 +75,84 @@ describe('createItem', () => {
     expect(item.conversionFactor).toBe('1')
     expect(item.mrp).toBe('0.00')
     expect(item.reorderLevel).toBe('0')
+    expect(item.manufactureDate).toBe('')
+    expect(item.expiryDate).toBe('')
+    expect(item.discountPercent).toBe('0')
+    expect(item.saleRateDiscount).toBe('0.00')
+  })
+
+  test('persists manufacture date, expiry date, percentage discount, and sale rate discount', async () => {
+    const repository = new InMemoryItemRepository()
+
+    const item = await createItem(repository, {
+      companyId: 'company-1',
+      name: 'Organic Tea Pack',
+      hsnCode: '0902',
+      gstRate: '5.00',
+      baseUnit: 'Pcs',
+      purchaseRate: '100.00',
+      saleRate: '200.00',
+      manufactureDate: '2026-06-01',
+      expiryDate: '2027-06-01',
+      discountPercent: '10',
+      saleRateDiscount: '15',
+      tracksInventory: true,
+    })
+
+    expect(item.manufactureDate).toBe('2026-06-01')
+    expect(item.expiryDate).toBe('2027-06-01')
+    expect(item.discountPercent).toBe('10')
+    expect(item.saleRateDiscount).toBe('15.00')
+    expect(
+      computeDiscountedSaleRate(
+        item.saleRate,
+        item.discountPercent,
+        item.saleRateDiscount,
+      ),
+    ).toBe('165.00')
+
+    await expect(
+      createItem(repository, {
+        companyId: 'company-1',
+        name: 'Bad Dates Item',
+        hsnCode: '0902',
+        gstRate: '5.00',
+        baseUnit: 'Pcs',
+        purchaseRate: '50.00',
+        saleRate: '80.00',
+        manufactureDate: '2027-01-01',
+        expiryDate: '2026-12-31',
+        tracksInventory: true,
+      }),
+    ).rejects.toBeInstanceOf(InvalidItemError)
+
+    await expect(
+      createItem(repository, {
+        companyId: 'company-1',
+        name: 'Bad Percent Item',
+        hsnCode: '0902',
+        gstRate: '5.00',
+        baseUnit: 'Pcs',
+        purchaseRate: '50.00',
+        saleRate: '80.00',
+        discountPercent: '120',
+        tracksInventory: true,
+      }),
+    ).rejects.toBeInstanceOf(InvalidItemError)
+
+    await expect(
+      createItem(repository, {
+        companyId: 'company-1',
+        name: 'Bad Sale Discount Item',
+        hsnCode: '0902',
+        gstRate: '5.00',
+        baseUnit: 'Pcs',
+        purchaseRate: '50.00',
+        saleRate: '80.00',
+        saleRateDiscount: '-5',
+        tracksInventory: true,
+      }),
+    ).rejects.toBeInstanceOf(InvalidItemError)
   })
 
   test('persists alias, group, alternate unit, MRP, and reorder level when provided', async () => {
