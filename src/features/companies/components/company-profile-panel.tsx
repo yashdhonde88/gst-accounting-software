@@ -91,11 +91,25 @@ const fields: Array<{
   },
 ]
 
-export function CompanyProfilePanel() {
+const bankFieldKeys = new Set<keyof ProfileFields>([
+  'bankName',
+  'bankAccountNumber',
+  'bankIfsc',
+  'upiId',
+])
+
+export function CompanyProfilePanel({
+  showBankDetails = true,
+}: {
+  showBankDetails?: boolean
+} = {}) {
   const trpc = useTRPC()
   const { companyId, company, refresh } = useWorkspace()
 
   const [profile, setProfile] = React.useState<ProfileFields>(emptyProfile)
+  const visibleFields = showBankDetails
+    ? fields
+    : fields.filter((field) => !bankFieldKeys.has(field.key))
 
   React.useEffect(() => {
     if (!company) return
@@ -138,11 +152,13 @@ export function CompanyProfilePanel() {
       <CardHeader>
         <CardTitle className="text-base">Company profile</CardTitle>
         <CardDescription>
-          Used on GST tax invoices: address, PAN, bank details, and signatory.
+          {showBankDetails
+            ? 'Used on GST tax invoices: address, PAN, bank details, and signatory.'
+            : 'Used on GST tax invoices: address, PAN, and signatory.'}
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4 sm:grid-cols-2">
-        {fields.map((field) => (
+        {visibleFields.map((field) => (
           <div
             className={
               field.key === 'invoiceTerms'

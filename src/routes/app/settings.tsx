@@ -98,7 +98,7 @@ function SettingsRoute() {
         </Card>
         <ProductUpdatesCard />
       </div>
-      <CompanyProfilePanel />
+      <CompanyProfilePanel showBankDetails={false} />
       <TeamMembersPanel />
       <AuditLogViewer />
     </WorkspacePage>
