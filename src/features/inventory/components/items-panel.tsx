@@ -137,7 +137,25 @@ export function ItemsPanel() {
               ) : (
                 filtered.map((item) => (
                   <TableRow key={item.id}>
-                    <TableCell className="font-medium">{item.name}</TableCell>
+                    <TableCell className="font-medium">
+                      <div className="flex flex-col gap-0.5">
+                        <span>{item.name}</span>
+                        {item.manufactureDate || item.expiryDate ? (
+                          <span className="text-[11px] font-normal text-muted-foreground">
+                            {[
+                              item.manufactureDate
+                                ? `Mfg: ${item.manufactureDate}`
+                                : null,
+                              item.expiryDate
+                                ? `Exp: ${item.expiryDate}`
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        ) : null}
+                      </div>
+                    </TableCell>
                     <TableCell>{item.itemGroup || '—'}</TableCell>
                     <TableCell className="font-mono text-xs">
                       {item.hsnCode}
@@ -147,7 +165,26 @@ export function ItemsPanel() {
                     </TableCell>
                     <TableCell>{item.baseUnit}</TableCell>
                     <TableCell className="text-right">{formatInr(item.purchaseRate)}</TableCell>
-                    <TableCell className="text-right">{formatInr(item.saleRate)}</TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex flex-col items-end gap-0.5">
+                        <span>{formatInr(item.saleRate)}</span>
+                        {Number(item.discountPercent || 0) > 0 ||
+                        Number(item.saleRateDiscount || 0) > 0 ? (
+                          <span className="text-[11px] text-muted-foreground">
+                            {[
+                              Number(item.discountPercent || 0) > 0
+                                ? `${item.discountPercent}% off`
+                                : null,
+                              Number(item.saleRateDiscount || 0) > 0
+                                ? `${formatInr(item.saleRateDiscount)} off`
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        ) : null}
+                      </div>
+                    </TableCell>
                     <TableCell>
                       <Badge
                         variant={itemTrackingBadgeIntent(item.tracksInventory)}

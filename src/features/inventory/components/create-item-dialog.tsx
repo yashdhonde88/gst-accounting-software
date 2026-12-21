@@ -33,6 +33,7 @@ import {
 import { getFormErrorMessage } from '#/features/app-shell/form-error.ts'
 import { failForm } from '#/lib/form-validation.ts'
 import { useTRPC } from '#/integrations/trpc/react.ts'
+import { computeDiscountedSaleRate } from '#/features/inventory/item-service.ts'
 import type { ItemRecord } from '#/features/inventory/item-service.ts'
 
 const emptyForm = {
@@ -48,7 +49,11 @@ const emptyForm = {
   conversionFactor: '',
   purchaseRate: '',
   saleRate: '',
+  discountPercent: '',
+  saleRateDiscount: '',
   mrp: '',
+  manufactureDate: '',
+  expiryDate: '',
   reorderLevel: '',
   openingQuantity: '',
   openingGodown: '',
@@ -70,7 +75,17 @@ function formFromItem(item: ItemRecord): typeof emptyForm {
     conversionFactor: item.alternateUnit ? item.conversionFactor : '',
     purchaseRate: item.purchaseRate,
     saleRate: item.saleRate,
+    discountPercent:
+      item.discountPercent && Number(item.discountPercent) > 0
+        ? item.discountPercent
+        : '',
+    saleRateDiscount:
+      item.saleRateDiscount && Number(item.saleRateDiscount) > 0
+        ? item.saleRateDiscount
+        : '',
     mrp: item.mrp,
+    manufactureDate: item.manufactureDate ?? '',
+    expiryDate: item.expiryDate ?? '',
     reorderLevel: item.reorderLevel,
     tracksInventory: item.tracksInventory ? 'yes' : 'no',
   }
@@ -151,6 +166,34 @@ export function CreateItemDialog({
     if (!form.hsnCode.trim()) {
       return failForm(setFormError, 'HSN code is required.')
     }
+    if (
+      form.manufactureDate &&
+      form.expiryDate &&
+      form.expiryDate < form.manufactureDate
+    ) {
+      return failForm(
+        setFormError,
+        'Expiry date cannot be earlier than manufacture date.',
+      )
+    }
+    if (form.discountPercent.trim()) {
+      const percent = Number(form.discountPercent)
+      if (!Number.isFinite(percent) || percent < 0 || percent > 100) {
+        return failForm(
+          setFormError,
+          'Percentage discount must be between 0 and 100.',
+        )
+      }
+    }
+    if (form.saleRateDiscount.trim()) {
+      const flat = Number(form.saleRateDiscount)
+      if (!Number.isFinite(flat) || flat < 0) {
+        return failForm(
+          setFormError,
+          'Sale rate discount cannot be negative.',
+        )
+      }
+    }
 
     setFormError(null)
     const details = {
@@ -167,6 +210,10 @@ export function CreateItemDialog({
         form.altUnit === 'none' ? '1' : form.conversionFactor || '1',
       mrp: form.mrp || '0.00',
       reorderLevel: form.reorderLevel || '0',
+      manufactureDate: form.manufactureDate.trim(),
+      expiryDate: form.expiryDate.trim(),
+      discountPercent: form.discountPercent.trim() || '0',
+      saleRateDiscount: form.saleRateDiscount.trim() || '0.00',
       purchaseRate: form.purchaseRate || '0.00',
       saleRate: form.saleRate || '0.00',
       tracksInventory: form.tracksInventory === 'yes',
@@ -198,6 +245,17 @@ export function CreateItemDialog({
       setFormError(getFormErrorMessage(error))
     }
   }
+
+  const hasDiscount =
+    Number(form.discountPercent || 0) > 0 ||
+    Number(form.saleRateDiscount || 0) > 0
+  const effectiveSaleRate = hasDiscount
+    ? computeDiscountedSaleRate(
+        form.saleRate,
+        form.discountPercent,
+        form.saleRateDiscount,
+      )
+    : null
 
   const dialog = (
     <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
@@ -380,6 +438,74 @@ export function CreateItemDialog({
               id="item-sale"
               onChange={(event) => updateForm('saleRate', event.target.value)}
               value={form.saleRate}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label className="text-sm" htmlFor="item-discount-pct">
+              Percentage discount (%)
+            </Label>
+            <Input
+              id="item-discount-pct"
+              inputMode="decimal"
+              max="100"
+              min="0"
+              onChange={(event) =>
+                updateForm('discountPercent', event.target.value)
+              }
+              placeholder="0"
+              step="0.01"
+              type="number"
+              value={form.discountPercent}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label className="text-sm" htmlFor="item-sale-discount">
+              Sale rate discount (₹)
+            </Label>
+            <Input
+              id="item-sale-discount"
+              inputMode="decimal"
+              min="0"
+              onChange={(event) =>
+                updateForm('saleRateDiscount', event.target.value)
+              }
+              placeholder="0.00"
+              step="0.01"
+              type="number"
+              value={form.saleRateDiscount}
+            />
+          </div>
+          {effectiveSaleRate && Number(form.saleRate || 0) > 0 ? (
+            <p className="text-xs text-muted-foreground sm:col-span-2">
+              Effective sale rate:{' '}
+              <span className="font-medium tabular-nums text-foreground">
+                ₹{effectiveSaleRate}
+              </span>
+            </p>
+          ) : null}
+          <div className="flex flex-col gap-1.5">
+            <Label className="text-sm" htmlFor="item-mfg-date">
+              Manufacture date
+            </Label>
+            <Input
+              id="item-mfg-date"
+              onChange={(event) =>
+                updateForm('manufactureDate', event.target.value)
+              }
+              type="date"
+              value={form.manufactureDate}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label className="text-sm" htmlFor="item-exp-date">
+              Expiry date
+            </Label>
+            <Input
+              id="item-exp-date"
+              min={form.manufactureDate || undefined}
+              onChange={(event) => updateForm('expiryDate', event.target.value)}
+              type="date"
+              value={form.expiryDate}
             />
           </div>
           <div className="flex flex-col gap-1.5">

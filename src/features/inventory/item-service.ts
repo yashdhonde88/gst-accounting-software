@@ -1,8 +1,12 @@
+import Decimal from 'decimal.js'
+
 import {
   generateInStoreEan13,
   normalizeBarcode,
 } from '#/features/inventory/barcode.ts'
 import { DomainError } from '#/lib/domain-error.ts'
+
+const CALENDAR_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
 export type CreateItemInput = {
   companyId: string
@@ -18,6 +22,10 @@ export type CreateItemInput = {
   conversionFactor?: string
   mrp?: string
   reorderLevel?: string
+  manufactureDate?: string
+  expiryDate?: string
+  discountPercent?: string
+  saleRateDiscount?: string
   purchaseRate: string
   saleRate: string
   tracksInventory: boolean
@@ -102,6 +110,106 @@ async function resolveBarcode(
   return barcode
 }
 
+function normalizeItemDatesAndDiscounts(input: {
+  manufactureDate?: string
+  expiryDate?: string
+  discountPercent?: string
+  saleRateDiscount?: string
+}) {
+  const manufactureDate = input.manufactureDate?.trim() ?? ''
+  const expiryDate = input.expiryDate?.trim() ?? ''
+
+  if (manufactureDate && !CALENDAR_DATE_PATTERN.test(manufactureDate)) {
+    throw new InvalidItemError('Manufacture date must be in YYYY-MM-DD format')
+  }
+  if (expiryDate && !CALENDAR_DATE_PATTERN.test(expiryDate)) {
+    throw new InvalidItemError('Expiry date must be in YYYY-MM-DD format')
+  }
+  if (manufactureDate && expiryDate && expiryDate < manufactureDate) {
+    throw new InvalidItemError(
+      'Expiry date cannot be earlier than manufacture date',
+    )
+  }
+
+  const rawPercent = input.discountPercent?.trim() ?? ''
+  let discountPercent = '0'
+  if (rawPercent) {
+    let parsed: Decimal
+    try {
+      parsed = new Decimal(rawPercent)
+    } catch {
+      throw new InvalidItemError(
+        'Percentage discount must be a valid number between 0 and 100',
+      )
+    }
+    if (!parsed.isFinite() || parsed.lt(0) || parsed.gt(100)) {
+      throw new InvalidItemError(
+        'Percentage discount must be between 0 and 100',
+      )
+    }
+    discountPercent = parsed.toDecimalPlaces(2).toString()
+  }
+
+  const rawSaleDiscount = input.saleRateDiscount?.trim() ?? ''
+  let saleRateDiscount = '0.00'
+  if (rawSaleDiscount) {
+    let parsed: Decimal
+    try {
+      parsed = new Decimal(rawSaleDiscount)
+    } catch {
+      throw new InvalidItemError(
+        'Sale rate discount must be a valid non-negative amount',
+      )
+    }
+    if (!parsed.isFinite() || parsed.lt(0)) {
+      throw new InvalidItemError('Sale rate discount cannot be negative')
+    }
+    saleRateDiscount = parsed.toDecimalPlaces(2).toFixed(2)
+  }
+
+  return {
+    manufactureDate,
+    expiryDate,
+    discountPercent,
+    saleRateDiscount,
+  }
+}
+
+/** Computes net sale rate after percentage discount followed by flat sale rate discount. */
+export function computeDiscountedSaleRate(
+  saleRate: string,
+  discountPercent?: string,
+  saleRateDiscount?: string,
+): string {
+  let base: Decimal
+  try {
+    base = new Decimal(saleRate.trim() || '0')
+  } catch {
+    return '0.00'
+  }
+  if (!base.isFinite() || base.lte(0)) return '0.00'
+
+  let percent = new Decimal(0)
+  try {
+    const next = new Decimal(discountPercent?.trim() || '0')
+    if (next.isFinite() && next.gt(0)) percent = Decimal.min(next, 100)
+  } catch {
+    percent = new Decimal(0)
+  }
+
+  let flat = new Decimal(0)
+  try {
+    const next = new Decimal(saleRateDiscount?.trim() || '0')
+    if (next.isFinite() && next.gt(0)) flat = next
+  } catch {
+    flat = new Decimal(0)
+  }
+
+  const afterPercent = base.times(new Decimal(1).minus(percent.div(100)))
+  const net = Decimal.max(afterPercent.minus(flat), 0)
+  return net.toDecimalPlaces(2).toFixed(2)
+}
+
 export async function createItem(
   repository: ItemRepository,
   input: CreateItemInput,
@@ -123,6 +231,7 @@ export async function createItem(
     input.companyId,
     input.barcode,
   )
+  const extra = normalizeItemDatesAndDiscounts(input)
 
   return repository.create({
     ...input,
@@ -136,6 +245,7 @@ export async function createItem(
     conversionFactor: input.conversionFactor?.trim() || '1',
     mrp: input.mrp?.trim() || '0.00',
     reorderLevel: input.reorderLevel?.trim() || '0',
+    ...extra,
     purchaseRate: input.purchaseRate,
     saleRate: input.saleRate,
     id: crypto.randomUUID(),
@@ -174,6 +284,22 @@ export async function updateItem(
           input.barcode,
           existing.id,
         )
+  const extra = normalizeItemDatesAndDiscounts({
+    manufactureDate:
+      input.manufactureDate === undefined
+        ? existing.manufactureDate
+        : input.manufactureDate,
+    expiryDate:
+      input.expiryDate === undefined ? existing.expiryDate : input.expiryDate,
+    discountPercent:
+      input.discountPercent === undefined
+        ? existing.discountPercent
+        : input.discountPercent,
+    saleRateDiscount:
+      input.saleRateDiscount === undefined
+        ? existing.saleRateDiscount
+        : input.saleRateDiscount,
+  })
 
   return repository.update({
     ...existing,
@@ -188,6 +314,7 @@ export async function updateItem(
     conversionFactor: input.conversionFactor?.trim() || '1',
     mrp: input.mrp?.trim() || '0.00',
     reorderLevel: input.reorderLevel?.trim() || '0',
+    ...extra,
     purchaseRate: input.purchaseRate,
     saleRate: input.saleRate,
     tracksInventory: input.tracksInventory,
