@@ -59,4 +59,57 @@ describe('subscriptions tRPC router', () => {
       planLabel: 'Professional',
     })
   })
+
+  it('records pending paid plan requests and immediate free plan switches from /pricing', async () => {
+    const store = new InMemorySubscriptionStore()
+
+    const anonCaller = setupCaller(null, store)
+    await expect(anonCaller.subscriptions.mySubscription()).resolves.toBeNull()
+    await expect(
+      anonCaller.subscriptions.requestPlan({
+        plan: 'standard',
+        billingCycle: 'yearly',
+      }),
+    ).rejects.toThrow()
+
+    const userCaller = setupCaller('user-buyer', store)
+    await expect(userCaller.subscriptions.mySubscription()).resolves.toMatchObject({
+      plan: 'free',
+      planLabel: 'Free',
+      hasExplicitPlan: false,
+    })
+
+    const requested = await userCaller.subscriptions.requestPlan({
+      plan: 'standard',
+      billingCycle: 'yearly',
+      paymentReference: 'UTR-555',
+      notes: 'Annual billing request',
+    })
+    expect(requested.plan).toBe('standard')
+    expect(requested.status).toBe('pending')
+    expect(requested.billingCycle).toBe('yearly')
+    expect(requested.amountInr).toBe(8988)
+    expect(requested.paymentReference).toBe('UTR-555')
+    expect(requested.purchasedAt).toBeInstanceOf(Date)
+    expect(requested.expiresAt).toBeInstanceOf(Date)
+
+    await expect(userCaller.subscriptions.mySubscription()).resolves.toMatchObject({
+      plan: 'standard',
+      planLabel: 'Standard',
+      hasExplicitPlan: true,
+      status: 'pending',
+      billingCycle: 'yearly',
+      amountInr: 8988,
+      paymentReference: 'UTR-555',
+    })
+
+    const freeSwitch = await userCaller.subscriptions.requestPlan({
+      plan: 'free',
+      billingCycle: 'monthly',
+    })
+    expect(freeSwitch.plan).toBe('free')
+    expect(freeSwitch.status).toBe('active')
+    expect(freeSwitch.amountInr).toBe(0)
+    expect(freeSwitch.expiresAt).toBeNull()
+  })
 })

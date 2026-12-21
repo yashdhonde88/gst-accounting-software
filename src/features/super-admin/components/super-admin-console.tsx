@@ -6,7 +6,10 @@ import {
   AlertTriangleIcon,
   ArrowLeftIcon,
   BadgeCheckIcon,
-  Building2Icon,
+  CheckCircle2Icon,
+  ClockIcon,
+  CreditCardIcon,
+  IndianRupeeIcon,
   KeyRoundIcon,
   LogOutIcon,
   PencilIcon,
@@ -52,18 +55,52 @@ import {
   CreateUserDialog,
   DeleteUserDialog,
   EditUserDialog,
+  ManageSubscriptionDialog,
   ResetPasswordDialog,
 } from '#/features/super-admin/components/super-admin-user-dialogs.tsx'
-import { SUBSCRIPTION_PLAN_LABELS } from '#/features/subscriptions/subscription-plan.ts'
+import {
+  SUBSCRIPTION_CYCLE_LABELS,
+  SUBSCRIPTION_PLAN_LABELS,
+  SUBSCRIPTION_STATUS_LABELS,
+} from '#/features/subscriptions/subscription-plan.ts'
 import { useTRPC } from '#/integrations/trpc/react.ts'
 import { authClient } from '#/lib/auth-client.ts'
 
+import type { ManageSubscriptionTarget } from '#/features/super-admin/components/super-admin-user-dialogs.tsx'
+import type { SubscriptionStatus } from '#/features/subscriptions/subscription-plan.ts'
 import type {
   SuperAdminSessionView,
+  SuperAdminSubscriptionView,
   SuperAdminUserView,
 } from '#/features/super-admin/super-admin-service.ts'
 
 type UserFilter = 'all' | 'online' | 'verified' | 'unverified'
+type SubscriptionFilter = 'all' | 'active' | 'pending' | 'trial' | 'expired'
+
+function formatInrAmount(amount: number | null | undefined) {
+  if (amount === null || amount === undefined) return '—'
+  if (amount === 0) return 'Free (₹0)'
+  return `₹${new Intl.NumberFormat('en-IN').format(amount)}`
+}
+
+function subscriptionBadgeVariant(status: SubscriptionStatus | null) {
+  if (status === 'active') return 'success' as const
+  if (status === 'pending') return 'warning' as const
+  if (status === 'trial') return 'info' as const
+  if (status === 'expired') return 'destructive' as const
+  return 'neutral' as const
+}
+
+function formatDateOnly(value: Date | string | null | undefined) {
+  if (!value) return '—'
+  const date = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(date.getTime())) return '—'
+  return new Intl.DateTimeFormat('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(date)
+}
 
 function formatDateTime(value: Date | string | null | undefined) {
   if (!value) return 'Never'
@@ -107,7 +144,7 @@ function SummaryMetricCard({
   hint,
 }: {
   title: string
-  value: number
+  value: number | string
   icon: React.ComponentType<{ className?: string }>
   hint: string
 }) {
@@ -134,6 +171,7 @@ function UsersTable({
   currentUserId,
   revokingUserId,
   onEdit,
+  onManagePlan,
   onResetPassword,
   onRevokeAllSessions,
   onDelete,
@@ -142,6 +180,7 @@ function UsersTable({
   currentUserId: string
   revokingUserId: string | null
   onEdit: (user: SuperAdminUserView) => void
+  onManagePlan: (user: SuperAdminUserView) => void
   onResetPassword: (user: SuperAdminUserView) => void
   onRevokeAllSessions: (user: SuperAdminUserView) => void
   onDelete: (user: SuperAdminUserView) => void
@@ -227,10 +266,34 @@ function UsersTable({
                     ) : (
                       <Badge variant="neutral">Offline</Badge>
                     )}
-                    {entry.subscriptionPlan ? (
-                      <Badge variant="default">
-                        {SUBSCRIPTION_PLAN_LABELS[entry.subscriptionPlan]} plan
-                      </Badge>
+                    {entry.subscription.plan ? (
+                      <div className="flex flex-col items-start gap-1">
+                        <div className="flex flex-wrap items-center gap-1">
+                          <Badge variant="default">
+                            {SUBSCRIPTION_PLAN_LABELS[entry.subscription.plan]}
+                            {entry.subscription.billingCycle
+                              ? ` · ${SUBSCRIPTION_CYCLE_LABELS[entry.subscription.billingCycle]}`
+                              : ''}
+                          </Badge>
+                          <Badge
+                            variant={subscriptionBadgeVariant(
+                              entry.subscription.status,
+                            )}
+                          >
+                            {entry.subscription.status
+                              ? SUBSCRIPTION_STATUS_LABELS[
+                                  entry.subscription.status
+                                ]
+                              : 'Active'}
+                          </Badge>
+                        </div>
+                        {entry.subscription.purchasedAt ? (
+                          <span className="text-[11px] text-muted-foreground">
+                            Purchased{' '}
+                            {formatDateOnly(entry.subscription.purchasedAt)}
+                          </span>
+                        ) : null}
+                      </div>
                     ) : (
                       <Badge variant="outline">Free (Default)</Badge>
                     )}
@@ -276,6 +339,17 @@ function UsersTable({
                     >
                       <PencilIcon data-icon="inline-start" />
                       Edit
+                    </Button>
+                    <Button
+                      aria-label={`Manage plan for ${entry.email}`}
+                      onClick={() => onManagePlan(entry)}
+                      size="xs"
+                      title="Manage subscription & purchase details"
+                      type="button"
+                      variant="outline"
+                    >
+                      <CreditCardIcon data-icon="inline-start" />
+                      Plan
                     </Button>
                     <Button
                       aria-label={`Reset password for ${entry.email}`}
@@ -329,6 +403,154 @@ function UsersTable({
               </TableRow>
             )
           })}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}
+
+function SubscriptionsTable({
+  subscriptions,
+  activatingUserId,
+  onActivate,
+  onManage,
+}: {
+  subscriptions: Array<SuperAdminSubscriptionView>
+  activatingUserId: string | null
+  onActivate: (sub: SuperAdminSubscriptionView) => void
+  onManage: (sub: SuperAdminSubscriptionView) => void
+}) {
+  if (subscriptions.length === 0) {
+    return (
+      <Empty className="border border-border bg-card py-12">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <CreditCardIcon />
+          </EmptyMedia>
+          <EmptyTitle>No plan purchases recorded yet</EmptyTitle>
+          <EmptyDescription>
+            When a user selects a plan from Pricing or you assign one, purchase
+            dates, amounts, and payment references appear here.
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    )
+  }
+
+  return (
+    <div
+      className="overflow-hidden rounded-lg border border-border bg-card"
+      data-ui="data"
+    >
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>User</TableHead>
+            <TableHead>Plan &amp; cycle</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead>Amount</TableHead>
+            <TableHead>Purchased &amp; renewal</TableHead>
+            <TableHead>Payment ref / notes</TableHead>
+            <TableHead className="text-right">Actions</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {subscriptions.map((entry) => (
+            <TableRow key={entry.userId}>
+              <TableCell className="max-w-xs whitespace-normal">
+                <div className="flex flex-col gap-0.5">
+                  <span className="font-medium text-foreground">
+                    {entry.userName}
+                  </span>
+                  <span className="truncate text-[11px] text-muted-foreground">
+                    {entry.userEmail}
+                  </span>
+                </div>
+              </TableCell>
+              <TableCell>
+                <div className="flex flex-col items-start gap-1">
+                  <Badge variant="default">
+                    {entry.plan
+                      ? SUBSCRIPTION_PLAN_LABELS[entry.plan]
+                      : 'Default Free'}
+                  </Badge>
+                  <span className="text-[11px] text-muted-foreground">
+                    {entry.billingCycle
+                      ? SUBSCRIPTION_CYCLE_LABELS[entry.billingCycle]
+                      : '—'}
+                  </span>
+                </div>
+              </TableCell>
+              <TableCell>
+                <Badge variant={subscriptionBadgeVariant(entry.status)}>
+                  {entry.status
+                    ? SUBSCRIPTION_STATUS_LABELS[entry.status]
+                    : 'Active'}
+                </Badge>
+              </TableCell>
+              <TableCell className="font-medium tabular-nums">
+                {formatInrAmount(entry.amountInr)}
+              </TableCell>
+              <TableCell>
+                <div className="flex flex-col gap-0.5 text-[11px]">
+                  <span className="text-foreground">
+                    Purchased: {formatDateTime(entry.purchasedAt)}
+                  </span>
+                  <span className="text-muted-foreground">
+                    Renews:{' '}
+                    {entry.expiresAt
+                      ? formatDateOnly(entry.expiresAt)
+                      : 'No expiry'}
+                  </span>
+                </div>
+              </TableCell>
+              <TableCell className="max-w-xs whitespace-normal">
+                <div className="flex flex-col gap-0.5 text-[11px]">
+                  {entry.paymentReference ? (
+                    <span className="font-mono text-foreground">
+                      {entry.paymentReference}
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground">No reference</span>
+                  )}
+                  {entry.notes ? (
+                    <span
+                      className="truncate text-muted-foreground"
+                      title={entry.notes}
+                    >
+                      {entry.notes}
+                    </span>
+                  ) : null}
+                </div>
+              </TableCell>
+              <TableCell className="text-right">
+                <div className="inline-flex flex-wrap items-center justify-end gap-1">
+                  {entry.status === 'pending' ? (
+                    <Button
+                      aria-label={`Activate plan for ${entry.userEmail}`}
+                      disabled={activatingUserId === entry.userId}
+                      onClick={() => onActivate(entry)}
+                      size="xs"
+                      type="button"
+                    >
+                      <CheckCircle2Icon data-icon="inline-start" />
+                      Activate
+                    </Button>
+                  ) : null}
+                  <Button
+                    aria-label={`Edit subscription for ${entry.userEmail}`}
+                    onClick={() => onManage(entry)}
+                    size="xs"
+                    type="button"
+                    variant="outline"
+                  >
+                    <PencilIcon data-icon="inline-start" />
+                    Manage
+                  </Button>
+                </div>
+              </TableCell>
+            </TableRow>
+          ))}
         </TableBody>
       </Table>
     </div>
@@ -454,9 +676,13 @@ export function SuperAdminConsole() {
   const [tab, setTab] = React.useState('users')
   const [search, setSearch] = React.useState('')
   const [userFilter, setUserFilter] = React.useState<UserFilter>('all')
+  const [subscriptionFilter, setSubscriptionFilter] =
+    React.useState<SubscriptionFilter>('all')
   const [createOpen, setCreateOpen] = React.useState(false)
   const [editingUser, setEditingUser] =
     React.useState<SuperAdminUserView | null>(null)
+  const [managingSubscription, setManagingSubscription] =
+    React.useState<ManageSubscriptionTarget | null>(null)
   const [resettingUser, setResettingUser] =
     React.useState<SuperAdminUserView | null>(null)
   const [deletingUser, setDeletingUser] =
@@ -465,6 +691,9 @@ export function SuperAdminConsole() {
     string | null
   >(null)
   const [revokingUserId, setRevokingUserId] = React.useState<string | null>(
+    null,
+  )
+  const [activatingUserId, setActivatingUserId] = React.useState<string | null>(
     null,
   )
 
@@ -504,6 +733,22 @@ export function SuperAdminConsole() {
     },
   })
 
+  const activateSubscriptionMutation = useMutation({
+    ...trpc.superAdmin.updateSubscription.mutationOptions(),
+    onSuccess: (saved) => {
+      toast.success(
+        `Activated ${saved.plan ? SUBSCRIPTION_PLAN_LABELS[saved.plan] : 'plan'}.`,
+      )
+      invalidateDashboard()
+    },
+    onError: (error) => {
+      toastActionError(error, 'Unable to activate subscription.')
+    },
+    onSettled: () => {
+      setActivatingUserId(null)
+    },
+  })
+
   async function handleSignOut() {
     await authClient.signOut()
     queryClient.clear()
@@ -538,6 +783,26 @@ export function SuperAdminConsole() {
       )
     })
   }, [dashboardQuery.data?.users, queryLower, userFilter])
+
+  const filteredSubscriptions = React.useMemo(() => {
+    const list = dashboardQuery.data?.subscriptions ?? []
+    return list.filter((entry) => {
+      if (subscriptionFilter !== 'all' && entry.status !== subscriptionFilter) {
+        return false
+      }
+      if (!queryLower) return true
+      const planLabel = entry.plan
+        ? SUBSCRIPTION_PLAN_LABELS[entry.plan].toLowerCase()
+        : ''
+      return (
+        entry.userName.toLowerCase().includes(queryLower) ||
+        entry.userEmail.toLowerCase().includes(queryLower) ||
+        planLabel.includes(queryLower) ||
+        (entry.paymentReference ?? '').toLowerCase().includes(queryLower) ||
+        (entry.notes ?? '').toLowerCase().includes(queryLower)
+      )
+    })
+  }, [dashboardQuery.data?.subscriptions, queryLower, subscriptionFilter])
 
   const filteredSessions = React.useMemo(() => {
     const list = dashboardQuery.data?.activeSessions ?? []
@@ -714,9 +979,9 @@ export function SuperAdminConsole() {
           </Card>
         ) : (
           <>
-            <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <section className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
               <SummaryMetricCard
-                hint="Registered BRH Books accounts"
+                hint={`${stats?.verifiedUsers ?? 0} verified accounts`}
                 icon={UsersIcon}
                 title="Total users"
                 value={stats?.totalUsers ?? 0}
@@ -728,16 +993,22 @@ export function SuperAdminConsole() {
                 value={stats?.activeSessions ?? 0}
               />
               <SummaryMetricCard
-                hint={`${stats?.subscribedUsers ?? 0} with active subscription`}
+                hint={`${stats?.subscribedUsers ?? 0} explicit plan(s)`}
                 icon={BadgeCheckIcon}
-                title="Verified accounts"
-                value={stats?.verifiedUsers ?? 0}
+                title="Paid plans"
+                value={stats?.paidPlans ?? 0}
               />
               <SummaryMetricCard
-                hint="Companies across workspaces"
-                icon={Building2Icon}
-                title="Companies"
-                value={stats?.totalCompanies ?? 0}
+                hint="Awaiting activation review"
+                icon={ClockIcon}
+                title="Pending requests"
+                value={stats?.pendingPurchases ?? 0}
+              />
+              <SummaryMetricCard
+                hint={`Across ${stats?.totalCompanies ?? 0} companies`}
+                icon={IndianRupeeIcon}
+                title="Recorded revenue"
+                value={formatInrAmount(stats?.recordedRevenueInr ?? 0)}
               />
             </section>
 
@@ -750,6 +1021,13 @@ export function SuperAdminConsole() {
                 <TabsList>
                   <TabsTrigger value="users">
                     All users ({dashboardQuery.data?.users.length ?? 0})
+                  </TabsTrigger>
+                  <TabsTrigger value="subscriptions">
+                    Subscriptions (
+                    {dashboardQuery.data?.subscriptions.length ?? 0})
+                    {(stats?.pendingPurchases ?? 0) > 0 ? (
+                      <Badge variant="warning">{stats?.pendingPurchases}</Badge>
+                    ) : null}
                   </TabsTrigger>
                   <TabsTrigger value="sessions">
                     Logged-in users (
@@ -782,11 +1060,38 @@ export function SuperAdminConsole() {
                       ))}
                     </div>
                   ) : null}
+                  {tab === 'subscriptions' ? (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(
+                        [
+                          { id: 'all', label: 'All' },
+                          { id: 'active', label: 'Active' },
+                          { id: 'pending', label: 'Pending' },
+                          { id: 'trial', label: 'Trial' },
+                          { id: 'expired', label: 'Expired' },
+                        ] as const
+                      ).map((chip) => (
+                        <Button
+                          key={chip.id}
+                          onClick={() => setSubscriptionFilter(chip.id)}
+                          size="xs"
+                          type="button"
+                          variant={
+                            subscriptionFilter === chip.id
+                              ? 'default'
+                              : 'outline'
+                          }
+                        >
+                          {chip.label}
+                        </Button>
+                      ))}
+                    </div>
+                  ) : null}
                   <div className="w-full sm:w-72">
                     <SearchInput
                       aria-label="Search users or sessions"
                       onChange={(event) => setSearch(event.target.value)}
-                      placeholder="Search name, email, company, IP..."
+                      placeholder="Search name, email, company, ref..."
                       type="search"
                       value={search}
                     />
@@ -806,6 +1111,14 @@ export function SuperAdminConsole() {
                     currentUserId={session?.user.id ?? ''}
                     onDelete={setDeletingUser}
                     onEdit={setEditingUser}
+                    onManagePlan={(target) =>
+                      setManagingSubscription({
+                        userId: target.id,
+                        userName: target.name,
+                        userEmail: target.email,
+                        subscription: target.subscription,
+                      })
+                    }
                     onResetPassword={setResettingUser}
                     onRevokeAllSessions={(target) => {
                       setRevokingUserId(target.id)
@@ -813,6 +1126,43 @@ export function SuperAdminConsole() {
                     }}
                     revokingUserId={revokingUserId}
                     users={filteredUsers}
+                  />
+                )}
+              </TabsContent>
+
+              <TabsContent value="subscriptions">
+                {dashboardQuery.isPending ? (
+                  <Card>
+                    <CardContent className="py-10 text-center text-xs text-muted-foreground">
+                      Loading plan purchases...
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <SubscriptionsTable
+                    activatingUserId={activatingUserId}
+                    onActivate={(sub) => {
+                      setActivatingUserId(sub.userId)
+                      activateSubscriptionMutation.mutate({
+                        userId: sub.userId,
+                        plan: sub.plan,
+                        billingCycle: sub.billingCycle,
+                        status: 'active',
+                        amountInr: sub.amountInr,
+                        purchasedAt: sub.purchasedAt,
+                        expiresAt: sub.expiresAt,
+                        paymentReference: sub.paymentReference,
+                        notes: sub.notes,
+                      })
+                    }}
+                    onManage={(sub) =>
+                      setManagingSubscription({
+                        userId: sub.userId,
+                        userName: sub.userName,
+                        userEmail: sub.userEmail,
+                        subscription: sub,
+                      })
+                    }
+                    subscriptions={filteredSubscriptions}
                   />
                 )}
               </TabsContent>
@@ -854,6 +1204,13 @@ export function SuperAdminConsole() {
         }}
         onUpdated={invalidateDashboard}
         user={editingUser}
+      />
+      <ManageSubscriptionDialog
+        onOpenChange={(open) => {
+          if (!open) setManagingSubscription(null)
+        }}
+        onSaved={invalidateDashboard}
+        target={managingSubscription}
       />
       <ResetPasswordDialog
         onOpenChange={(open) => {

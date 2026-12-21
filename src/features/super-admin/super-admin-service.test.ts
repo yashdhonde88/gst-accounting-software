@@ -9,6 +9,7 @@ import {
   revokeAllUserSessions,
   revokeSuperAdminSession,
   updateSuperAdminUser,
+  updateSuperAdminUserSubscription,
 } from '#/features/super-admin/super-admin-service.ts'
 
 function createSeededStore(now = new Date('2026-12-18T12:00:00Z')) {
@@ -139,6 +140,9 @@ describe('super-admin service', () => {
       activeSessions: 2,
       totalCompanies: 1,
       subscribedUsers: 0,
+      paidPlans: 0,
+      pendingPurchases: 0,
+      recordedRevenueInr: 0,
     })
 
     const asha = dashboard.users.find((u) => u.id === 'user-1')
@@ -323,5 +327,59 @@ describe('super-admin service', () => {
     })
     expect(dashboard.users.map((u) => u.id)).toEqual(['user-2', 'user-admin'])
     expect(dashboard.activeSessions.map((s) => s.id)).toEqual(['sess-admin'])
+  })
+
+  it('tracks subscription purchase details and updates paid, pending, and revenue stats', async () => {
+    const { store, now } = createSeededStore()
+    const purchasedAt = new Date('2026-06-01T10:00:00Z')
+    const expiresAt = new Date('2027-06-01T10:00:00Z')
+
+    await updateSuperAdminUserSubscription(store, {
+      userId: 'user-1',
+      plan: 'professional',
+      billingCycle: 'yearly',
+      status: 'pending',
+      amountInr: 17988,
+      purchasedAt,
+      expiresAt,
+      paymentReference: 'UTR100200',
+      notes: 'Annual billing requested',
+    })
+
+    const pendingDashboard = await getSuperAdminDashboard(store, {
+      now,
+      superAdminEmails: new Set(['admin@brhbooks.in']),
+    })
+    expect(pendingDashboard.stats.paidPlans).toBe(1)
+    expect(pendingDashboard.stats.pendingPurchases).toBe(1)
+    expect(pendingDashboard.stats.recordedRevenueInr).toBe(0)
+    expect(pendingDashboard.subscriptions[0]).toMatchObject({
+      userId: 'user-1',
+      plan: 'professional',
+      status: 'pending',
+      paymentReference: 'UTR100200',
+      notes: 'Annual billing requested',
+    })
+
+    await updateSuperAdminUserSubscription(store, {
+      userId: 'user-1',
+      plan: 'professional',
+      billingCycle: 'yearly',
+      status: 'active',
+      amountInr: 17988,
+      purchasedAt,
+      expiresAt,
+      paymentReference: 'UTR100200',
+      notes: 'Payment verified',
+    })
+
+    const activeDashboard = await getSuperAdminDashboard(store, {
+      now,
+      superAdminEmails: new Set(['admin@brhbooks.in']),
+    })
+    expect(activeDashboard.stats.paidPlans).toBe(1)
+    expect(activeDashboard.stats.pendingPurchases).toBe(0)
+    expect(activeDashboard.stats.recordedRevenueInr).toBe(17988)
+    expect(activeDashboard.subscriptions[0]?.status).toBe('active')
   })
 })

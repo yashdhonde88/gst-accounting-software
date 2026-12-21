@@ -7,9 +7,19 @@ import {
   createRoute,
   createRouter,
 } from '@tanstack/react-router'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
+import {
+  mockMySubscription,
+  mockRequestPlan,
+} from '#/features/marketing/components/marketing-trpc.mock.ts'
 import { PricingPage } from '#/features/marketing/components/pricing-page.tsx'
 import {
   PRICING_ADDONS,
@@ -25,11 +35,16 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
   }
 }
 
+const mockUseSession = vi.fn<
+  () => { data: { user: { id: string; email: string; name: string } } | null; isPending: boolean }
+>(() => ({ data: null, isPending: false }))
+
 vi.mock('#/integrations/trpc/react.ts', () => import('./marketing-trpc.mock.ts'))
 
 vi.mock('#/lib/auth-client.ts', () => ({
   authClient: {
     getSession: vi.fn(async () => ({ data: null })),
+    useSession: () => mockUseSession(),
   },
 }))
 
@@ -64,6 +79,12 @@ function renderPricing() {
 }
 
 describe('PricingPage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUseSession.mockReturnValue({ data: null, isPending: false })
+    mockMySubscription.mockResolvedValue(null)
+  })
+
   afterEach(cleanup)
 
   test('renders all 6 INR plans, add-ons, and toggles between yearly and monthly pricing', async () => {
@@ -117,5 +138,65 @@ describe('PricingPage', () => {
 
     const salesCta = screen.getByRole('link', { name: /talk to sales/i })
     expect(salesCta.getAttribute('href')).toBe('/contact')
+  })
+
+  test('lets signed-in users submit a plan request with payment reference and notes', async () => {
+    mockUseSession.mockReturnValue({
+      data: {
+        user: {
+          id: 'user-1',
+          email: 'riya@sharmatraders.in',
+          name: 'Riya Sharma',
+        },
+      },
+      isPending: false,
+    })
+    mockMySubscription.mockResolvedValue({
+      plan: 'free',
+      planLabel: 'Free',
+      hasExplicitPlan: false,
+      billingCycle: null,
+      status: null,
+      amountInr: null,
+      purchasedAt: null,
+      expiresAt: null,
+      paymentReference: null,
+    })
+
+    renderPricing()
+
+    expect(
+      await screen.findByText('riya@sharmatraders.in'),
+    ).toBeTruthy()
+    expect(
+      screen.getByRole('button', { name: 'Current plan' }),
+    ).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /Select Standard/i }))
+
+    expect(
+      await screen.findByRole('heading', { name: 'Request Standard plan' }),
+    ).toBeTruthy()
+
+    fireEvent.change(
+      screen.getByLabelText(/Payment \/ UTR reference/i),
+      { target: { value: 'UTR99887766' } },
+    )
+    fireEvent.change(
+      screen.getByLabelText(/Billing notes/i),
+      { target: { value: 'GSTIN 27ABCDE1234F1Z5' } },
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Submit plan request' }),
+    )
+
+    await waitFor(() => {
+      expect(mockRequestPlan).toHaveBeenCalledWith({
+        plan: 'standard',
+        billingCycle: 'yearly',
+        paymentReference: 'UTR99887766',
+        notes: 'GSTIN 27ABCDE1234F1Z5',
+      })
+    })
   })
 })

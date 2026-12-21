@@ -183,6 +183,13 @@
       "when": 1783893000000,
       "tag": "0025_user_subscription_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1783894000000,
+      "tag": "0026_subscription_billing_details",
+      "breakpoints": true
     }
   ]
 }

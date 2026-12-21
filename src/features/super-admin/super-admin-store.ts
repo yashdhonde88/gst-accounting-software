@@ -2,11 +2,26 @@ import { and, desc, eq } from 'drizzle-orm'
 
 import { getDb, openPooledDb } from '#/db/client.ts'
 import * as schema from '#/db/schema.ts'
-import { normalizeSubscriptionPlan } from '#/features/subscriptions/subscription-plan.ts'
-import { isMissingSubscriptionSchemaError } from '#/features/subscriptions/subscription-store.ts'
+import {
+  emptyUserSubscription,
+  normalizeBillingCycle,
+  normalizeSubscriptionPlan,
+  normalizeSubscriptionStatus,
+} from '#/features/subscriptions/subscription-plan.ts'
+import {
+  DrizzleSubscriptionStore,
+  isMissingSubscriptionSchemaError,
+  mapSubscriptionRow,
+} from '#/features/subscriptions/subscription-store.ts'
 
 import type { AppDatabase, PooledDatabase } from '#/db/client.ts'
-import type { SubscriptionPlanId } from '#/features/subscriptions/subscription-plan.ts'
+import type {
+  StoredUserSubscription,
+  SubscriptionBillingCycle,
+  SubscriptionPlanId,
+  SubscriptionStatus,
+} from '#/features/subscriptions/subscription-plan.ts'
+import type { UpsertSubscriptionInput } from '#/features/subscriptions/subscription-store.ts'
 
 export type StoredUserRecord = {
   id: string
@@ -15,12 +30,17 @@ export type StoredUserRecord = {
   emailVerified: boolean
   image: string | null
   subscriptionPlan: SubscriptionPlanId | null
+  subscription: StoredUserSubscription
   createdAt: Date
   updatedAt: Date
 }
 
-export type SeedUserRecord = Omit<StoredUserRecord, 'subscriptionPlan'> & {
+export type SeedUserRecord = Omit<
+  StoredUserRecord,
+  'subscriptionPlan' | 'subscription'
+> & {
   subscriptionPlan?: SubscriptionPlanId | null
+  subscription?: Partial<StoredUserSubscription>
 }
 
 export type StoredAccountSummary = {
@@ -80,6 +100,10 @@ export interface SuperAdminStore {
     subscriptionPlan: SubscriptionPlanId | null
     updatedAt: Date
   }) => Promise<StoredUserRecord | null>
+  upsertUserSubscription: (
+    userId: string,
+    input: UpsertSubscriptionInput,
+  ) => Promise<StoredUserSubscription | null>
   upsertCredentialPassword: (input: {
     userId: string
     accountRowId: string
@@ -119,10 +143,31 @@ export class InMemorySuperAdminStore implements SuperAdminStore {
   }) {
     if (data.users) {
       this.users.push(
-        ...data.users.map((entry) => ({
-          ...entry,
-          subscriptionPlan: normalizeSubscriptionPlan(entry.subscriptionPlan),
-        })),
+        ...data.users.map((entry) => {
+          const plan = normalizeSubscriptionPlan(
+            entry.subscription?.plan ?? entry.subscriptionPlan,
+          )
+          const sub: StoredUserSubscription = {
+            ...emptyUserSubscription(),
+            ...entry.subscription,
+            plan,
+            billingCycle: normalizeBillingCycle(entry.subscription?.billingCycle),
+            status:
+              normalizeSubscriptionStatus(entry.subscription?.status) ??
+              (plan ? 'active' : null),
+          }
+          return {
+            id: entry.id,
+            name: entry.name,
+            email: entry.email,
+            emailVerified: entry.emailVerified,
+            image: entry.image,
+            createdAt: entry.createdAt,
+            updatedAt: entry.updatedAt,
+            subscriptionPlan: plan,
+            subscription: sub,
+          }
+        }),
       )
     }
     if (data.accounts) this.accounts.push(...data.accounts)
@@ -171,6 +216,15 @@ export class InMemorySuperAdminStore implements SuperAdminStore {
     passwordHash: string
     now: Date
   }) {
+    const sub: StoredUserSubscription = input.subscriptionPlan
+      ? {
+          ...emptyUserSubscription(),
+          plan: input.subscriptionPlan,
+          status: 'active',
+          purchasedAt: input.now,
+          updatedAt: input.now,
+        }
+      : emptyUserSubscription()
     const created: StoredUserRecord = {
       id: input.id,
       name: input.name,
@@ -178,6 +232,7 @@ export class InMemorySuperAdminStore implements SuperAdminStore {
       emailVerified: input.emailVerified,
       image: null,
       subscriptionPlan: input.subscriptionPlan,
+      subscription: sub,
       createdAt: input.now,
       updatedAt: input.now,
     }
@@ -205,9 +260,33 @@ export class InMemorySuperAdminStore implements SuperAdminStore {
     target.name = input.name
     target.email = input.email
     target.emailVerified = input.emailVerified
+    if (input.subscriptionPlan === null) {
+      target.subscription = emptyUserSubscription()
+    } else if (target.subscriptionPlan !== input.subscriptionPlan) {
+      target.subscription = {
+        ...target.subscription,
+        plan: input.subscriptionPlan,
+        status: target.subscription.status ?? 'active',
+        purchasedAt: target.subscription.purchasedAt ?? input.updatedAt,
+        updatedAt: input.updatedAt,
+      }
+    }
     target.subscriptionPlan = input.subscriptionPlan
     target.updatedAt = input.updatedAt
     return target
+  }
+
+  async upsertUserSubscription(
+    userId: string,
+    input: UpsertSubscriptionInput,
+  ): Promise<StoredUserSubscription | null> {
+    const target = this.users.find((entry) => entry.id === userId)
+    if (!target) return null
+    const saved = mapSubscriptionRow(input)
+    target.subscription = saved
+    target.subscriptionPlan = saved.plan
+    target.updatedAt = input.updatedAt
+    return saved
   }
 
   async upsertCredentialPassword(input: {
@@ -280,11 +359,13 @@ type BaseStoredUserRow = {
 
 function mapStoredUserRow(
   row: BaseStoredUserRow,
-  subscriptionPlan: SubscriptionPlanId | null,
+  subscription: StoredUserSubscription | null,
 ): StoredUserRecord {
+  const normalized = subscription ?? emptyUserSubscription()
   return {
     ...row,
-    subscriptionPlan,
+    subscriptionPlan: normalized.plan,
+    subscription: normalized,
   }
 }
 
@@ -304,41 +385,63 @@ export class DrizzleSuperAdminStore implements SuperAdminStore {
     private readonly openDatabase: () => PooledDatabase | null = openPooledDb,
   ) {}
 
-  private async readSubscriptionPlansMap(): Promise<
-    Map<string, SubscriptionPlanId | null>
+  private async readSubscriptionsMap(): Promise<
+    Map<string, StoredUserSubscription>
   > {
     try {
       const rows = await this.database
         .select({
           userId: schema.userSubscriptions.userId,
           plan: schema.userSubscriptions.plan,
+          billingCycle: schema.userSubscriptions.billingCycle,
+          status: schema.userSubscriptions.status,
+          amountInr: schema.userSubscriptions.amountInr,
+          purchasedAt: schema.userSubscriptions.purchasedAt,
+          expiresAt: schema.userSubscriptions.expiresAt,
+          paymentReference: schema.userSubscriptions.paymentReference,
+          notes: schema.userSubscriptions.notes,
+          updatedAt: schema.userSubscriptions.updatedAt,
         })
         .from(schema.userSubscriptions)
-      return new Map(
-        rows.map((row) => [row.userId, normalizeSubscriptionPlan(row.plan)]),
-      )
+      return new Map(rows.map((row) => [row.userId, mapSubscriptionRow(row)]))
     } catch (error) {
-      if (isMissingSubscriptionSchemaError(error)) {
-        return new Map()
+      if (!isMissingSubscriptionSchemaError(error)) {
+        throw error
       }
-      throw error
+      try {
+        const fallbackRows = await this.database
+          .select({
+            userId: schema.userSubscriptions.userId,
+            plan: schema.userSubscriptions.plan,
+            updatedAt: schema.userSubscriptions.updatedAt,
+          })
+          .from(schema.userSubscriptions)
+        return new Map(
+          fallbackRows.map((row) => [
+            row.userId,
+            mapSubscriptionRow({
+              plan: row.plan,
+              status: row.plan ? 'active' : null,
+              updatedAt: row.updatedAt,
+            }),
+          ]),
+        )
+      } catch (fallbackError) {
+        if (isMissingSubscriptionSchemaError(fallbackError)) {
+          return new Map()
+        }
+        throw fallbackError
+      }
     }
   }
 
-  private async readUserPlan(userId: string): Promise<SubscriptionPlanId | null> {
-    try {
-      const rows = await this.database
-        .select({ plan: schema.userSubscriptions.plan })
-        .from(schema.userSubscriptions)
-        .where(eq(schema.userSubscriptions.userId, userId))
-        .limit(1)
-      return normalizeSubscriptionPlan(rows.at(0)?.plan)
-    } catch (error) {
-      if (isMissingSubscriptionSchemaError(error)) {
-        return null
-      }
-      throw error
-    }
+  private async readUserSubscription(
+    userId: string,
+  ): Promise<StoredUserSubscription> {
+    const existing = await new DrizzleSubscriptionStore(
+      this.database,
+    ).getUserSubscription(userId)
+    return existing ?? emptyUserSubscription()
   }
 
   private async saveUserPlan(
@@ -367,7 +470,7 @@ export class DrizzleSuperAdminStore implements SuperAdminStore {
           return
         }
         throw new Error(
-          'Subscription table is missing. Run `bun run db:migrate` (or apply drizzle/0025_user_subscription_plan.sql) before assigning plans.',
+          'Subscription table is missing. Run `bun run db:migrate` (or apply drizzle/0026_subscription_billing_details.sql) before assigning plans.',
         )
       }
       throw error
@@ -389,50 +492,56 @@ export class DrizzleSuperAdminStore implements SuperAdminStore {
   }
 
   async getSnapshot(): Promise<SuperAdminSnapshot> {
-    const [users, plansMap, accounts, sessions, companies, memberships] =
-      await Promise.all([
-        this.database
-          .select(BASE_USER_COLUMNS)
-          .from(schema.user)
-          .orderBy(desc(schema.user.createdAt)),
-        this.readSubscriptionPlansMap(),
-        this.database
-          .select({
-            userId: schema.account.userId,
-            providerId: schema.account.providerId,
-          })
-          .from(schema.account),
-        this.database
-          .select({
-            id: schema.session.id,
-            userId: schema.session.userId,
-            ipAddress: schema.session.ipAddress,
-            userAgent: schema.session.userAgent,
-            createdAt: schema.session.createdAt,
-            updatedAt: schema.session.updatedAt,
-            expiresAt: schema.session.expiresAt,
-          })
-          .from(schema.session)
-          .orderBy(desc(schema.session.updatedAt)),
-        this.database
-          .select({
-            id: schema.companies.id,
-            tradeName: schema.companies.tradeName,
-            legalName: schema.companies.legalName,
-          })
-          .from(schema.companies),
-        this.database
-          .select({
-            companyId: schema.companyMemberships.companyId,
-            userId: schema.companyMemberships.userId,
-            role: schema.companyMemberships.role,
-          })
-          .from(schema.companyMemberships),
-      ])
+    const [
+      users,
+      subscriptionsMap,
+      accounts,
+      sessions,
+      companies,
+      memberships,
+    ] = await Promise.all([
+      this.database
+        .select(BASE_USER_COLUMNS)
+        .from(schema.user)
+        .orderBy(desc(schema.user.createdAt)),
+      this.readSubscriptionsMap(),
+      this.database
+        .select({
+          userId: schema.account.userId,
+          providerId: schema.account.providerId,
+        })
+        .from(schema.account),
+      this.database
+        .select({
+          id: schema.session.id,
+          userId: schema.session.userId,
+          ipAddress: schema.session.ipAddress,
+          userAgent: schema.session.userAgent,
+          createdAt: schema.session.createdAt,
+          updatedAt: schema.session.updatedAt,
+          expiresAt: schema.session.expiresAt,
+        })
+        .from(schema.session)
+        .orderBy(desc(schema.session.updatedAt)),
+      this.database
+        .select({
+          id: schema.companies.id,
+          tradeName: schema.companies.tradeName,
+          legalName: schema.companies.legalName,
+        })
+        .from(schema.companies),
+      this.database
+        .select({
+          companyId: schema.companyMemberships.companyId,
+          userId: schema.companyMemberships.userId,
+          role: schema.companyMemberships.role,
+        })
+        .from(schema.companyMemberships),
+    ])
 
     return {
       users: users.map((entry) =>
-        mapStoredUserRow(entry, plansMap.get(entry.id) ?? null),
+        mapStoredUserRow(entry, subscriptionsMap.get(entry.id) ?? null),
       ),
       accounts,
       sessions,
@@ -449,8 +558,8 @@ export class DrizzleSuperAdminStore implements SuperAdminStore {
       .limit(1)
     const row = rows.at(0)
     if (!row) return null
-    const plan = await this.readUserPlan(row.id)
-    return mapStoredUserRow(row, plan)
+    const sub = await this.readUserSubscription(row.id)
+    return mapStoredUserRow(row, sub)
   }
 
   async findUserByEmail(email: string) {
@@ -461,8 +570,8 @@ export class DrizzleSuperAdminStore implements SuperAdminStore {
       .limit(1)
     const row = rows.at(0)
     if (!row) return null
-    const plan = await this.readUserPlan(row.id)
-    return mapStoredUserRow(row, plan)
+    const sub = await this.readUserSubscription(row.id)
+    return mapStoredUserRow(row, sub)
   }
 
   async createUserWithPassword(input: {
@@ -502,7 +611,17 @@ export class DrizzleSuperAdminStore implements SuperAdminStore {
         await this.saveUserPlan(tx, input.id, input.subscriptionPlan, input.now)
       }
 
-      return mapStoredUserRow(created, input.subscriptionPlan)
+      const sub: StoredUserSubscription = input.subscriptionPlan
+        ? {
+            ...emptyUserSubscription(),
+            plan: input.subscriptionPlan,
+            status: 'active',
+            purchasedAt: input.now,
+            updatedAt: input.now,
+          }
+        : emptyUserSubscription()
+
+      return mapStoredUserRow(created, sub)
     })
   }
 
@@ -535,8 +654,27 @@ export class DrizzleSuperAdminStore implements SuperAdminStore {
         input.subscriptionPlan,
         input.updatedAt,
       )
-      return mapStoredUserRow(row, input.subscriptionPlan)
+      const sub = await new DrizzleSubscriptionStore(tx).getUserSubscription(
+        input.userId,
+      )
+      return mapStoredUserRow(row, sub)
     })
+  }
+
+  async upsertUserSubscription(
+    userId: string,
+    input: UpsertSubscriptionInput,
+  ): Promise<StoredUserSubscription | null> {
+    const existing = await this.findUserById(userId)
+    if (!existing) return null
+    if (input.plan === null && !input.purchasedAt) {
+      await this.saveUserPlan(this.database, userId, null, input.updatedAt)
+      return emptyUserSubscription()
+    }
+    return new DrizzleSubscriptionStore(this.database).upsertUserSubscription(
+      userId,
+      input,
+    )
   }
 
   async upsertCredentialPassword(input: {

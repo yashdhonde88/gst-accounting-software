@@ -102,5 +102,44 @@ describe('super-admin tRPC router', () => {
     expect(updated?.name).toBe('User Renamed')
     expect(updated?.emailVerified).toBe(true)
     expect(updated?.subscriptionPlan).toBe('standard')
+
+    await adminCaller.superAdmin.updateSubscription({
+      userId: 'u-user',
+      plan: 'premium',
+      billingCycle: 'yearly',
+      status: 'active',
+      amountInr: 35988,
+      paymentReference: 'UTR-888',
+      notes: 'NEFT confirmed',
+    })
+
+    const subDashboard = await adminCaller.superAdmin.getDashboard()
+    expect(subDashboard.stats.paidPlans).toBe(1)
+    expect(subDashboard.stats.recordedRevenueInr).toBe(35988)
+    expect(subDashboard.subscriptions[0]).toMatchObject({
+      userId: 'u-user',
+      plan: 'premium',
+      billingCycle: 'yearly',
+      status: 'active',
+      amountInr: 35988,
+      paymentReference: 'UTR-888',
+      notes: 'NEFT confirmed',
+    })
+  })
+
+  it('forbids non-super-admin users from calling updateSubscription', async () => {
+    vi.stubEnv('SUPER_ADMIN_EMAILS', 'admin@brhbooks.in')
+
+    const userCaller = setupCaller({
+      user: { id: 'u-user', email: 'user@brhbooks.in', name: 'User' },
+      session: { id: 's-user', userId: 'u-user' },
+    })
+
+    await expect(
+      userCaller.superAdmin.updateSubscription({
+        userId: 'u-user',
+        plan: 'standard',
+      }),
+    ).rejects.toThrow()
   })
 })

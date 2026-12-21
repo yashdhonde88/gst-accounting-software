@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import {
   ArrowDownIcon,
@@ -11,6 +12,7 @@ import {
   ScanTextIcon,
   UsersIcon,
 } from 'lucide-react'
+import { toast } from 'sonner'
 
 import { Badge } from '#/components/ui/badge.tsx'
 import { Button } from '#/components/ui/button.tsx'
@@ -22,6 +24,16 @@ import {
   CardHeader,
   CardTitle,
 } from '#/components/ui/card.tsx'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '#/components/ui/dialog.tsx'
+import { Input } from '#/components/ui/input.tsx'
+import { Label } from '#/components/ui/label.tsx'
 import { Switch } from '#/components/ui/switch.tsx'
 import {
   Table,
@@ -31,6 +43,8 @@ import {
   TableHeader,
   TableRow,
 } from '#/components/ui/table.tsx'
+import { Textarea } from '#/components/ui/textarea.tsx'
+import { toastActionError } from '#/features/app-shell/form-error.ts'
 import { LandingCta } from '#/features/marketing/components/landing-cta.tsx'
 import { LandingFaq } from '#/features/marketing/components/landing-faq.tsx'
 import { LandingFooter } from '#/features/marketing/components/landing-footer.tsx'
@@ -51,6 +65,18 @@ import type {
   ComparisonCell,
   PricingPlan,
 } from '#/features/marketing/pricing-content.ts'
+import {
+  SUBSCRIPTION_CYCLE_LABELS,
+  SUBSCRIPTION_STATUS_LABELS,
+  getDefaultPlanAmountInr,
+} from '#/features/subscriptions/subscription-plan.ts'
+import type {
+  SubscriptionBillingCycle,
+  SubscriptionPlanId,
+  SubscriptionStatus,
+} from '#/features/subscriptions/subscription-plan.ts'
+import { useTRPC } from '#/integrations/trpc/react.ts'
+import { authClient } from '#/lib/auth-client.ts'
 import { cn } from '#/lib/utils.ts'
 
 function ComparisonValue({ value }: { value: ComparisonCell }) {
@@ -83,16 +109,222 @@ function ComparisonValue({ value }: { value: ComparisonCell }) {
   )
 }
 
+function formatPlanDate(value: Date | string | null | undefined) {
+  if (!value) return null
+  const date = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+  return date.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  })
+}
+
+function getPlanStatusVariant(
+  status: SubscriptionStatus,
+): 'money-in' | 'warning' | 'outline' {
+  if (status === 'active') return 'money-in'
+  if (status === 'pending' || status === 'trial') return 'warning'
+  return 'outline'
+}
+
+function PlanRequestDialog({
+  plan,
+  defaultCycle,
+  onClose,
+}: {
+  plan: PricingPlan | null
+  defaultCycle: BillingCycle
+  onClose: () => void
+}) {
+  const trpc = useTRPC()
+  const queryClient = useQueryClient()
+  const [cycle, setCycle] =
+    React.useState<SubscriptionBillingCycle>(defaultCycle)
+  const [paymentReference, setPaymentReference] = React.useState('')
+  const [notes, setNotes] = React.useState('')
+  const requestPlan = useMutation(trpc.subscriptions.requestPlan.mutationOptions())
+
+  React.useEffect(() => {
+    if (!plan) return
+    setCycle(defaultCycle)
+    setPaymentReference('')
+    setNotes('')
+  }, [plan, defaultCycle])
+
+  if (!plan) {
+    return null
+  }
+
+  const planId = plan.id
+  const isFree = planId === 'free'
+  const totalInr = getDefaultPlanAmountInr(planId, cycle)
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    try {
+      await requestPlan.mutateAsync({
+        plan: planId,
+        billingCycle: cycle,
+        paymentReference: isFree ? undefined : paymentReference.trim() || undefined,
+        notes: isFree ? undefined : notes.trim() || undefined,
+      })
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: trpc.subscriptions.mySubscription.queryOptions().queryKey,
+        }),
+        queryClient.invalidateQueries({
+          queryKey: trpc.subscriptions.toolAccess.queryOptions().queryKey,
+        }),
+      ])
+      toast.success(
+        isFree
+          ? 'Free plan is active on your account.'
+          : `${plan.name} plan request submitted (${SUBSCRIPTION_CYCLE_LABELS[cycle]}).`,
+      )
+      onClose()
+    } catch (error) {
+      toastActionError(error, 'Unable to submit plan selection right now.')
+    }
+  }
+
+  return (
+    <Dialog
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+      open={Boolean(plan)}
+    >
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>
+            {isFree ? 'Switch to Free plan' : `Request ${plan.name} plan`}
+          </DialogTitle>
+          <DialogDescription>{plan.tagline}</DialogDescription>
+        </DialogHeader>
+
+        <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+          <div className="flex flex-col gap-2">
+            <Label>Billing cycle</Label>
+            <div className="grid grid-cols-2 gap-2">
+              {(['yearly', 'monthly'] as const).map((option) => (
+                <Button
+                  key={option}
+                  onClick={() => setCycle(option)}
+                  size="sm"
+                  type="button"
+                  variant={cycle === option ? 'default' : 'outline'}
+                >
+                  {SUBSCRIPTION_CYCLE_LABELS[option]}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5 rounded-md border border-border bg-muted/30 p-3 text-sm">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted-foreground">Selected plan</span>
+              <span className="font-medium text-foreground">
+                {plan.name} ({SUBSCRIPTION_CYCLE_LABELS[cycle]})
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted-foreground">
+                Total billed (pre-GST)
+              </span>
+              <span className="font-semibold tabular-nums text-foreground">
+                {totalInr === 0
+                  ? '₹0'
+                  : `${formatInrPrice(totalInr)} / ${cycle === 'yearly' ? 'yr' : 'mo'}`}
+              </span>
+            </div>
+          </div>
+
+          {!isFree ? (
+            <>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="pricing-payment-reference">
+                  Payment / UTR reference (optional)
+                </Label>
+                <Input
+                  id="pricing-payment-reference"
+                  maxLength={120}
+                  onChange={(event) => setPaymentReference(event.target.value)}
+                  placeholder="e.g. UTR409123456 or UPI transaction ID"
+                  value={paymentReference}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="pricing-plan-notes">
+                  Billing notes (optional)
+                </Label>
+                <Textarea
+                  id="pricing-plan-notes"
+                  maxLength={500}
+                  onChange={(event) => setNotes(event.target.value)}
+                  placeholder="Company GSTIN, user count, or activation details"
+                  rows={3}
+                  value={notes}
+                />
+              </div>
+            </>
+          ) : null}
+
+          <DialogFooter>
+            <Button
+              disabled={requestPlan.isPending}
+              onClick={onClose}
+              type="button"
+              variant="outline"
+            >
+              Cancel
+            </Button>
+            <Button disabled={requestPlan.isPending} type="submit">
+              {requestPlan.isPending
+                ? 'Submitting...'
+                : isFree
+                  ? 'Activate Free plan'
+                  : 'Submit plan request'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function PlanCard({
   plan,
   cycle,
+  isSignedIn,
+  currentPlan,
+  currentStatus,
+  onSelectPlan,
 }: {
   plan: PricingPlan
   cycle: BillingCycle
+  isSignedIn: boolean
+  currentPlan: SubscriptionPlanId | null
+  currentStatus: SubscriptionStatus | null
+  onSelectPlan: (plan: PricingPlan) => void
 }) {
   const price = getPlanDisplayPrice(plan, cycle)
   const billingNote =
     cycle === 'yearly' ? plan.billedNoteYearly : plan.billedNoteMonthly
+  const isCurrentPlan = isSignedIn && currentPlan === plan.id
+  const isPendingCurrent = isCurrentPlan && currentStatus === 'pending'
+  const isActiveFreePlan =
+    isCurrentPlan && plan.id === 'free' && !isPendingCurrent
+  const buttonLabel = isPendingCurrent
+    ? 'Update request'
+    : isActiveFreePlan
+      ? 'Current plan'
+      : isCurrentPlan
+        ? 'Manage plan'
+        : plan.id === 'free'
+          ? 'Switch to Free'
+          : `Select ${plan.name}`
 
   return (
     <Card
@@ -128,17 +360,33 @@ function PlanCard({
             <p className="text-xs text-muted-foreground">{billingNote}</p>
           </div>
 
-          <Button
-            asChild
-            className="w-full"
-            size="lg"
-            variant={plan.popular ? 'default' : 'outline'}
-          >
-            <Link to={plan.cta.to}>
-              {plan.cta.label}
-              <ArrowRightIcon data-icon="inline-end" />
-            </Link>
-          </Button>
+          {isSignedIn ? (
+            <Button
+              className="w-full"
+              disabled={isActiveFreePlan}
+              onClick={() => onSelectPlan(plan)}
+              size="lg"
+              type="button"
+              variant={plan.popular ? 'default' : 'outline'}
+            >
+              {buttonLabel}
+              {!isActiveFreePlan ? (
+                <ArrowRightIcon data-icon="inline-end" />
+              ) : null}
+            </Button>
+          ) : (
+            <Button
+              asChild
+              className="w-full"
+              size="lg"
+              variant={plan.popular ? 'default' : 'outline'}
+            >
+              <Link to={plan.cta.to}>
+                {plan.cta.label}
+                <ArrowRightIcon data-icon="inline-end" />
+              </Link>
+            </Button>
+          )}
 
           <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted/40 p-3 text-xs">
             <div className="flex items-center gap-1.5 text-foreground">
@@ -198,10 +446,25 @@ function PlanCard({
 }
 
 export function PricingPage() {
+  const trpc = useTRPC()
+  const { data: session } = authClient.useSession()
+  const isSignedIn = Boolean(session?.user)
+  const mySubscriptionQuery = useQuery({
+    ...trpc.subscriptions.mySubscription.queryOptions(),
+    enabled: isSignedIn,
+    retry: false,
+  })
   const [billingCycle, setBillingCycle] =
     React.useState<BillingCycle>('yearly')
   const [categoryFilter, setCategoryFilter] =
     React.useState<ComparisonCategoryId>('all')
+  const [selectedPlan, setSelectedPlan] = React.useState<PricingPlan | null>(
+    null,
+  )
+
+  const currentPlan = mySubscriptionQuery.data?.plan ?? (isSignedIn ? 'free' : null)
+  const currentStatus = mySubscriptionQuery.data?.status ?? null
+  const currentExpiry = formatPlanDate(mySubscriptionQuery.data?.expiresAt)
 
   const visibleCategories = React.useMemo(() => {
     if (categoryFilter === 'all') {
@@ -271,9 +534,59 @@ export function PricingPage() {
         </section>
 
         <section className="mx-auto max-w-6xl px-4 py-12 md:py-16">
+          {isSignedIn ? (
+            <Card className="mb-6 border-border/80 bg-card/80">
+              <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-muted-foreground">Current plan</span>
+                  <Badge variant="outline">
+                    {mySubscriptionQuery.data?.planLabel ?? 'Free'}
+                  </Badge>
+                  {mySubscriptionQuery.data?.hasExplicitPlan && currentStatus ? (
+                    <Badge variant={getPlanStatusVariant(currentStatus)}>
+                      {SUBSCRIPTION_STATUS_LABELS[currentStatus]}
+                    </Badge>
+                  ) : null}
+                  {mySubscriptionQuery.data?.billingCycle ? (
+                    <span className="text-xs text-muted-foreground">
+                      · {SUBSCRIPTION_CYCLE_LABELS[mySubscriptionQuery.data.billingCycle]}
+                    </span>
+                  ) : null}
+                  {typeof mySubscriptionQuery.data?.amountInr === 'number' &&
+                  mySubscriptionQuery.data.amountInr > 0 ? (
+                    <span className="text-xs font-medium tabular-nums text-foreground">
+                      · {formatInrPrice(mySubscriptionQuery.data.amountInr)}
+                    </span>
+                  ) : null}
+                  {currentExpiry ? (
+                    <span className="text-xs text-muted-foreground">
+                      · Renews {currentExpiry}
+                    </span>
+                  ) : null}
+                  {mySubscriptionQuery.data?.paymentReference ? (
+                    <span className="text-xs text-muted-foreground">
+                      · Ref {mySubscriptionQuery.data.paymentReference}
+                    </span>
+                  ) : null}
+                </div>
+                <span className="truncate text-xs text-muted-foreground">
+                  {session?.user.email}
+                </span>
+              </CardContent>
+            </Card>
+          ) : null}
+
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
             {PRICING_PLANS.map((plan) => (
-              <PlanCard cycle={billingCycle} key={plan.id} plan={plan} />
+              <PlanCard
+                currentPlan={currentPlan}
+                currentStatus={currentStatus}
+                cycle={billingCycle}
+                isSignedIn={isSignedIn}
+                key={plan.id}
+                onSelectPlan={setSelectedPlan}
+                plan={plan}
+              />
             ))}
           </div>
 
@@ -465,6 +778,12 @@ export function PricingPage() {
       </main>
 
       <LandingFooter />
+
+      <PlanRequestDialog
+        defaultCycle={billingCycle}
+        onClose={() => setSelectedPlan(null)}
+        plan={selectedPlan}
+      />
     </div>
   )
 }

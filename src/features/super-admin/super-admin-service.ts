@@ -2,10 +2,21 @@ import {
   isSuperAdminEmail,
   parseSuperAdminEmails,
 } from '#/features/super-admin/super-admin-auth.ts'
-import { normalizeSubscriptionPlan } from '#/features/subscriptions/subscription-plan.ts'
+import {
+  computeSubscriptionExpiry,
+  getDefaultPlanAmountInr,
+  normalizeBillingCycle,
+  normalizeSubscriptionPlan,
+  normalizeSubscriptionStatus,
+} from '#/features/subscriptions/subscription-plan.ts'
 import { DomainError } from '#/lib/domain-error.ts'
 
-import type { SubscriptionPlanId } from '#/features/subscriptions/subscription-plan.ts'
+import type {
+  StoredUserSubscription,
+  SubscriptionBillingCycle,
+  SubscriptionPlanId,
+  SubscriptionStatus,
+} from '#/features/subscriptions/subscription-plan.ts'
 import type {
   StoredUserRecord,
   SuperAdminStore,
@@ -67,6 +78,13 @@ export type SuperAdminSessionView = {
   expiresAt: Date
 }
 
+export type SuperAdminSubscriptionView = StoredUserSubscription & {
+  userId: string
+  userName: string
+  userEmail: string
+  isSuperAdmin: boolean
+}
+
 export type SuperAdminDashboardData = {
   stats: {
     totalUsers: number
@@ -74,9 +92,13 @@ export type SuperAdminDashboardData = {
     activeSessions: number
     totalCompanies: number
     subscribedUsers: number
+    paidPlans: number
+    pendingPurchases: number
+    recordedRevenueInr: number
   }
   users: Array<SuperAdminUserView>
   activeSessions: Array<SuperAdminSessionView>
+  subscriptions: Array<SuperAdminSubscriptionView>
 }
 
 type PasswordHasher = {
@@ -164,6 +186,36 @@ export async function getSuperAdminDashboard(
     }
   })
 
+  const subscriptions: Array<SuperAdminSubscriptionView> = users
+    .filter(
+      (entry) =>
+        entry.subscription.plan !== null ||
+        entry.subscription.purchasedAt !== null,
+    )
+    .map((entry) => ({
+      ...entry.subscription,
+      userId: entry.id,
+      userName: entry.name,
+      userEmail: entry.email,
+      isSuperAdmin: entry.isSuperAdmin,
+    }))
+    .sort((a, b) => {
+      const timeA = (a.purchasedAt ?? a.updatedAt ?? new Date(0)).getTime()
+      const timeB = (b.purchasedAt ?? b.updatedAt ?? new Date(0)).getTime()
+      return timeB - timeA
+    })
+
+  const paidSubscriptions = subscriptions.filter(
+    (entry) =>
+      entry.plan !== null &&
+      entry.plan !== 'free' &&
+      entry.status !== 'cancelled' &&
+      entry.status !== 'expired',
+  )
+  const activePaidSubscriptions = paidSubscriptions.filter(
+    (entry) => (entry.status ?? 'active') === 'active',
+  )
+
   return {
     stats: {
       totalUsers: users.length,
@@ -171,9 +223,18 @@ export async function getSuperAdminDashboard(
       activeSessions: activeSessions.length,
       totalCompanies: snapshot.companies.length,
       subscribedUsers: users.filter((u) => u.subscriptionPlan !== null).length,
+      paidPlans: paidSubscriptions.length,
+      pendingPurchases: subscriptions.filter(
+        (entry) => entry.status === 'pending',
+      ).length,
+      recordedRevenueInr: activePaidSubscriptions.reduce(
+        (sum, entry) => sum + (entry.amountInr ?? 0),
+        0,
+      ),
     },
     users,
     activeSessions,
+    subscriptions,
   }
 }
 
@@ -255,6 +316,88 @@ export async function updateSuperAdminUser(
     throw new UserNotFoundError(input.userId)
   }
   return updated
+}
+
+export async function updateSuperAdminUserSubscription(
+  store: SuperAdminStore,
+  input: {
+    userId: string
+    plan: SubscriptionPlanId | null
+    billingCycle?: SubscriptionBillingCycle | null
+    status?: SubscriptionStatus | null
+    amountInr?: number | null
+    purchasedAt?: Date | null
+    expiresAt?: Date | null
+    paymentReference?: string | null
+    notes?: string | null
+  },
+) {
+  const target = await store.findUserById(input.userId)
+  if (!target) {
+    throw new UserNotFoundError(input.userId)
+  }
+
+  const now = new Date()
+  const plan = normalizeSubscriptionPlan(input.plan)
+  if (!plan) {
+    const cleared = await store.upsertUserSubscription(input.userId, {
+      plan: null,
+      billingCycle: null,
+      status: null,
+      amountInr: null,
+      purchasedAt: null,
+      expiresAt: null,
+      paymentReference: null,
+      notes: null,
+      updatedAt: now,
+    })
+    if (!cleared) {
+      throw new UserNotFoundError(input.userId)
+    }
+    return cleared
+  }
+
+  const cycle =
+    normalizeBillingCycle(input.billingCycle) ??
+    target.subscription.billingCycle ??
+    'yearly'
+  const status = normalizeSubscriptionStatus(input.status) ?? 'active'
+  const purchasedAt =
+    input.purchasedAt !== undefined
+      ? input.purchasedAt
+      : (target.subscription.purchasedAt ?? now)
+  const expiresAt =
+    input.expiresAt !== undefined
+      ? input.expiresAt
+      : plan === 'free'
+        ? null
+        : purchasedAt
+          ? computeSubscriptionExpiry(purchasedAt, cycle)
+          : null
+  const amountInr =
+    input.amountInr !== undefined
+      ? input.amountInr
+      : getDefaultPlanAmountInr(plan, cycle)
+
+  if (amountInr !== null && amountInr < 0) {
+    throw new SuperAdminActionError('Subscription amount cannot be negative.')
+  }
+
+  const saved = await store.upsertUserSubscription(input.userId, {
+    plan,
+    billingCycle: cycle,
+    status,
+    amountInr,
+    purchasedAt,
+    expiresAt,
+    paymentReference: input.paymentReference?.trim() || null,
+    notes: input.notes?.trim() || null,
+    updatedAt: now,
+  })
+  if (!saved) {
+    throw new UserNotFoundError(input.userId)
+  }
+  return saved
 }
 
 export async function resetSuperAdminUserPassword(

@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
+import { emptyUserSubscription } from '#/features/subscriptions/subscription-plan.ts'
 import { SuperAdminConsole } from '#/features/super-admin/components/super-admin-console.tsx'
 
 import type { SuperAdminDashboardData } from '#/features/super-admin/super-admin-service.ts'
@@ -23,6 +24,7 @@ const mockStatusFn = vi.fn()
 const mockGetDashboardFn = vi.fn()
 const mockCreateUserFn = vi.fn()
 const mockUpdateUserFn = vi.fn()
+const mockUpdateSubscriptionFn = vi.fn()
 const mockResetPasswordFn = vi.fn()
 const mockRevokeSessionFn = vi.fn()
 const mockRevokeAllSessionsFn = vi.fn()
@@ -78,6 +80,11 @@ vi.mock('#/integrations/trpc/react.ts', () => ({
           mutationFn: (input: unknown) => mockUpdateUserFn(input),
         }),
       },
+      updateSubscription: {
+        mutationOptions: () => ({
+          mutationFn: (input: unknown) => mockUpdateSubscriptionFn(input),
+        }),
+      },
       resetPassword: {
         mutationOptions: () => ({
           mutationFn: (input: unknown) => mockResetPasswordFn(input),
@@ -110,6 +117,9 @@ function createSampleDashboard(): SuperAdminDashboardData {
       activeSessions: 2,
       totalCompanies: 1,
       subscribedUsers: 0,
+      paidPlans: 0,
+      pendingPurchases: 0,
+      recordedRevenueInr: 0,
     },
     users: [
       {
@@ -119,6 +129,7 @@ function createSampleDashboard(): SuperAdminDashboardData {
         emailVerified: true,
         image: null,
         subscriptionPlan: null,
+        subscription: emptyUserSubscription(),
         createdAt: new Date('2026-01-01T10:00:00Z'),
         updatedAt: new Date('2026-01-02T10:00:00Z'),
         hasPasswordAccount: true,
@@ -135,6 +146,7 @@ function createSampleDashboard(): SuperAdminDashboardData {
         emailVerified: false,
         image: null,
         subscriptionPlan: null,
+        subscription: emptyUserSubscription(),
         createdAt: new Date('2026-02-01T10:00:00Z'),
         updatedAt: new Date('2026-02-02T10:00:00Z'),
         hasPasswordAccount: true,
@@ -152,6 +164,7 @@ function createSampleDashboard(): SuperAdminDashboardData {
         ],
       },
     ],
+    subscriptions: [],
     activeSessions: [
       {
         id: 'sess-trader',
@@ -387,5 +400,80 @@ describe('SuperAdminConsole', () => {
 
     expect(await screen.findByText('Super Admin access required')).toBeTruthy()
     expect(screen.getByText('riya@sharmatraders.in')).toBeTruthy()
+  })
+
+  test('displays plan purchase records in Subscriptions tab and activates pending requests', async () => {
+    const sample = createSampleDashboard()
+    const traderSubscription = {
+      plan: 'professional' as const,
+      billingCycle: 'yearly' as const,
+      status: 'pending' as const,
+      amountInr: 17988,
+      purchasedAt: new Date('2026-06-01T10:00:00Z'),
+      expiresAt: new Date('2027-06-01T10:00:00Z'),
+      paymentReference: 'UTR445566',
+      notes: 'Requested via pricing page',
+      updatedAt: new Date('2026-06-01T10:00:00Z'),
+    }
+
+    mockStatusFn.mockResolvedValue({ isSuperAdmin: true, configured: true })
+    mockUpdateSubscriptionFn.mockResolvedValue({ ok: true })
+    mockGetDashboardFn.mockResolvedValue({
+      ...sample,
+      stats: {
+        ...sample.stats,
+        subscribedUsers: 1,
+        paidPlans: 1,
+        pendingPurchases: 1,
+        recordedRevenueInr: 0,
+      },
+      users: sample.users.map((user) =>
+        user.id === 'user-trader'
+          ? {
+              ...user,
+              subscriptionPlan: 'professional',
+              subscription: traderSubscription,
+            }
+          : user,
+      ),
+      subscriptions: [
+        {
+          userId: 'user-trader',
+          userName: 'Riya Sharma',
+          userEmail: 'riya@sharmatraders.in',
+          isSuperAdmin: false,
+          ...traderSubscription,
+        },
+      ],
+    })
+
+    renderConsole()
+
+    expect(await screen.findByText('Paid plans')).toBeTruthy()
+    expect(screen.getByText('Pending requests')).toBeTruthy()
+
+    fireEvent.mouseDown(
+      screen.getByRole('tab', { name: /Subscriptions/i }),
+      { button: 0 },
+    )
+
+    expect(await screen.findByText('UTR445566')).toBeTruthy()
+    expect(screen.getByText('Requested via pricing page')).toBeTruthy()
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: /Activate/i,
+      }),
+    )
+
+    await waitFor(() => {
+      expect(mockUpdateSubscriptionFn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 'user-trader',
+          plan: 'professional',
+          status: 'active',
+        }),
+      )
+    })
   })
 })

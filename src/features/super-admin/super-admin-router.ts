@@ -2,7 +2,11 @@ import { TRPCError } from '@trpc/server'
 import { hashPassword } from 'better-auth/crypto'
 import { z } from 'zod'
 
-import { SUBSCRIPTION_PLAN_IDS } from '#/features/subscriptions/subscription-plan.ts'
+import {
+  SUBSCRIPTION_BILLING_CYCLES,
+  SUBSCRIPTION_PLAN_IDS,
+  SUBSCRIPTION_STATUSES,
+} from '#/features/subscriptions/subscription-plan.ts'
 import {
   isSuperAdminEmail,
   parseSuperAdminEmails,
@@ -15,6 +19,7 @@ import {
   revokeAllUserSessions,
   revokeSuperAdminSession,
   updateSuperAdminUser,
+  updateSuperAdminUserSubscription,
 } from '#/features/super-admin/super-admin-service.ts'
 import { protectedProcedure } from '#/integrations/trpc/init.ts'
 
@@ -85,6 +90,21 @@ export const createSuperAdminRouter = (
         }),
       )
       .mutation(({ input }) => updateSuperAdminUser(store, input)),
+    updateSubscription: superAdminProcedure
+      .input(
+        z.object({
+          userId: z.string().min(1),
+          plan: z.enum(SUBSCRIPTION_PLAN_IDS).nullable(),
+          billingCycle: z.enum(SUBSCRIPTION_BILLING_CYCLES).nullable().optional(),
+          status: z.enum(SUBSCRIPTION_STATUSES).nullable().optional(),
+          amountInr: z.number().int().min(0).nullable().optional(),
+          purchasedAt: z.coerce.date().nullable().optional(),
+          expiresAt: z.coerce.date().nullable().optional(),
+          paymentReference: z.string().trim().max(120).nullable().optional(),
+          notes: z.string().trim().max(500).nullable().optional(),
+        }),
+      )
+      .mutation(({ input }) => updateSuperAdminUserSubscription(store, input)),
     resetPassword: superAdminProcedure
       .input(
         z.object({

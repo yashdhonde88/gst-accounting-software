@@ -86,12 +86,19 @@ export const userPreferences = pgTable('user_preferences', {
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 })
 
-/** Per-user subscription tier for unlocking GST tools. Kept separate from Better Auth's `user` table. */
+/** Per-user subscription tier & billing history for BRH Books. Kept separate from Better Auth's `user` table. */
 export const userSubscriptions = pgTable('user_subscriptions', {
   userId: text('user_id')
     .primaryKey()
     .references(() => user.id, { onDelete: 'cascade' }),
   plan: text('plan'),
+  billingCycle: text('billing_cycle'),
+  status: text('status'),
+  amountInr: integer('amount_inr'),
+  purchasedAt: timestamp('purchased_at'),
+  expiresAt: timestamp('expires_at'),
+  paymentReference: text('payment_reference'),
+  notes: text('notes'),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 })
 
