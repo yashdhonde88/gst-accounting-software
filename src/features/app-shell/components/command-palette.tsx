@@ -15,6 +15,8 @@ import {
 import {
   appNav,
   filterAppNav,
+  isAppNavSubGroup,
+  navItemKey,
 } from '#/features/app-shell/data/app-shell-nav.ts'
 import { useWorkspace } from '#/features/app-shell/workspace-context.tsx'
 import { useTRPC } from '#/integrations/trpc/react.ts'
@@ -22,11 +24,13 @@ import { useTRPC } from '#/integrations/trpc/react.ts'
 import type { AppNavItem } from '#/features/app-shell/data/app-shell-nav.ts'
 import type { Capability } from '#/features/companies/membership-service.ts'
 
-function flattenNavItems(capabilities: Array<Capability>) {
+function flattenNavItems(capabilities: Array<Capability>): Array<AppNavItem> {
   return filterAppNav(appNav, capabilities).flatMap((section) =>
     section.kind === 'link'
       ? [{ label: section.label, path: section.path, icon: section.icon }]
-      : section.items,
+      : section.items.flatMap((entry) =>
+          isAppNavSubGroup(entry) ? entry.items : [entry],
+        ),
   )
 }
 
@@ -73,9 +77,10 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
 
   function go(
     to: AppNavItem['path'] | '/app/sales/new' | '/app/purchases/new',
+    search?: Record<string, string>,
   ) {
     onOpenChange(false)
-    void navigate({ to })
+    void navigate({ to, search: search as never })
   }
 
   return (
@@ -112,8 +117,8 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
             const Icon = item.icon
             return (
               <CommandItem
-                key={item.path}
-                onSelect={() => go(item.path)}
+                key={navItemKey(item)}
+                onSelect={() => go(item.path, item.search)}
                 value={`nav ${item.label}`}
               >
                 <Icon />

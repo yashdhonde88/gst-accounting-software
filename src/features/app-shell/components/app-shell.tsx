@@ -52,11 +52,14 @@ import {
   appNav,
   filterAppNav,
   isAppNavPathActive,
+  isAppNavSubGroup,
+  navItemKey,
   navLinkActiveOptions,
 } from '#/features/app-shell/data/app-shell-nav.ts'
 import type {
   AppNavItem,
   AppNavSection,
+  AppNavSubGroup,
 } from '#/features/app-shell/data/app-shell-nav.ts'
 import { CommandPalette } from '#/features/app-shell/components/command-palette.tsx'
 import { useTheme } from '#/features/app-shell/use-theme.ts'
@@ -75,9 +78,11 @@ import { authClient } from '#/lib/auth-client.ts'
 function NavItemButton({
   item,
   pathname,
+  currentSearch,
 }: {
   item: AppNavItem
   pathname: string
+  currentSearch?: unknown
 }) {
   const Icon = item.icon
 
@@ -85,10 +90,19 @@ function NavItemButton({
     <SidebarMenuItem>
       <SidebarMenuButton
         asChild
-        isActive={isAppNavPathActive(pathname, item.path)}
+        isActive={isAppNavPathActive(
+          pathname,
+          item.path,
+          item.search,
+          currentSearch,
+        )}
         tooltip={item.label}
       >
-        <Link activeOptions={navLinkActiveOptions(item.path)} to={item.path}>
+        <Link
+          activeOptions={navLinkActiveOptions(item.path, item.search)}
+          search={item.search as never}
+          to={item.path}
+        >
           <Icon />
           <span>{item.label}</span>
         </Link>
@@ -97,21 +111,104 @@ function NavItemButton({
   )
 }
 
+function CollapsibleSubGroup({
+  subGroup,
+  pathname,
+  currentSearch,
+}: {
+  subGroup: AppNavSubGroup
+  pathname: string
+  currentSearch?: unknown
+}) {
+  const isSubGroupActive = subGroup.items.some((item) =>
+    isAppNavPathActive(pathname, item.path, item.search, currentSearch),
+  )
+  const [open, setOpen] = React.useState(isSubGroupActive)
+  const Icon = subGroup.icon
+
+  React.useEffect(() => {
+    if (isSubGroupActive) {
+      setOpen(true)
+    }
+  }, [isSubGroupActive])
+
+  return (
+    <Collapsible
+      className="group/subcollapsible"
+      onOpenChange={setOpen}
+      open={open}
+    >
+      <SidebarMenuSubItem>
+        <CollapsibleTrigger asChild>
+          <SidebarMenuSubButton asChild isActive={false}>
+            <button className="w-full" type="button">
+              <Icon />
+              <span className="truncate">{subGroup.label}</span>
+              <ChevronRightIcon className="ml-auto transition-transform duration-200 group-data-[state=open]/subcollapsible:rotate-90" />
+            </button>
+          </SidebarMenuSubButton>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <SidebarMenuSub className="mr-0 pr-0">
+            {subGroup.items.map((item) => {
+              const ItemIcon = item.icon
+
+              return (
+                <SidebarMenuSubItem key={navItemKey(item)}>
+                  <SidebarMenuSubButton
+                    asChild
+                    isActive={isAppNavPathActive(
+                      pathname,
+                      item.path,
+                      item.search,
+                      currentSearch,
+                    )}
+                  >
+                    <Link
+                      activeOptions={navLinkActiveOptions(
+                        item.path,
+                        item.search,
+                      )}
+                      search={item.search as never}
+                      to={item.path}
+                    >
+                      <ItemIcon />
+                      <span className="truncate">{item.label}</span>
+                    </Link>
+                  </SidebarMenuSubButton>
+                </SidebarMenuSubItem>
+              )
+            })}
+          </SidebarMenuSub>
+        </CollapsibleContent>
+      </SidebarMenuSubItem>
+    </Collapsible>
+  )
+}
+
 function CollapsibleNavGroup({
   group,
   pathname,
+  currentSearch,
 }: {
   group: Extract<AppNavSection, { kind: 'group' }>
   pathname: string
+  currentSearch?: unknown
 }) {
-  const isGroupActive = group.items.some((item) =>
-    isAppNavPathActive(pathname, item.path),
+  const isGroupActive = group.items.some((entry) =>
+    isAppNavSubGroup(entry)
+      ? entry.items.some((item) =>
+          isAppNavPathActive(pathname, item.path, item.search, currentSearch),
+        )
+      : isAppNavPathActive(pathname, entry.path, entry.search, currentSearch),
   )
   const [open, setOpen] = React.useState(isGroupActive)
   const Icon = group.icon
 
   React.useEffect(() => {
-    setOpen(isGroupActive)
+    if (isGroupActive) {
+      setOpen(true)
+    }
   }, [isGroupActive])
 
   return (
@@ -131,21 +228,41 @@ function CollapsibleNavGroup({
         </CollapsibleTrigger>
         <CollapsibleContent>
           <SidebarMenuSub>
-            {group.items.map((item) => {
-              const ItemIcon = item.icon
+            {group.items.map((entry) => {
+              if (isAppNavSubGroup(entry)) {
+                return (
+                  <CollapsibleSubGroup
+                    currentSearch={currentSearch}
+                    key={`${group.label}:${entry.label}`}
+                    pathname={pathname}
+                    subGroup={entry}
+                  />
+                )
+              }
+
+              const ItemIcon = entry.icon
 
               return (
-                <SidebarMenuSubItem key={item.path}>
+                <SidebarMenuSubItem key={navItemKey(entry)}>
                   <SidebarMenuSubButton
                     asChild
-                    isActive={isAppNavPathActive(pathname, item.path)}
+                    isActive={isAppNavPathActive(
+                      pathname,
+                      entry.path,
+                      entry.search,
+                      currentSearch,
+                    )}
                   >
                     <Link
-                      activeOptions={navLinkActiveOptions(item.path)}
-                      to={item.path}
+                      activeOptions={navLinkActiveOptions(
+                        entry.path,
+                        entry.search,
+                      )}
+                      search={entry.search as never}
+                      to={entry.path}
                     >
                       <ItemIcon />
-                      <span>{item.label}</span>
+                      <span>{entry.label}</span>
                     </Link>
                   </SidebarMenuSubButton>
                 </SidebarMenuSubItem>
@@ -163,6 +280,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient()
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
+  })
+  const currentSearch = useRouterState({
+    select: (state) => state.location.search,
   })
   const { data: session, isPending: isSessionPending } = authClient.useSession()
   const lastSessionRef = React.useRef(session)
@@ -288,12 +408,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {visibleNav.map((section) =>
                     section.kind === 'link' ? (
                       <NavItemButton
-                        key={section.path}
+                        currentSearch={currentSearch}
+                        key={navItemKey(section)}
                         item={section}
                         pathname={pathname}
                       />
                     ) : (
                       <CollapsibleNavGroup
+                        currentSearch={currentSearch}
                         group={section}
                         key={section.label}
                         pathname={pathname}

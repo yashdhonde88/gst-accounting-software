@@ -2,8 +2,12 @@ import { describe, expect, test } from 'vitest'
 
 import {
   ChartAlreadySetupError,
+  LedgerAccountDuplicateError,
+  createCustomLedgerAccount,
   ensureSystemLedger,
   ensureSystemLedgers,
+  matchesLedgerAccountMasterGroup,
+  nextLedgerCodeForPreset,
   setupDefaultChartOfAccounts,
 } from '#/features/accounting/chart-of-accounts.ts'
 import type {
@@ -287,4 +291,91 @@ test('ensureSystemLedger returns the ledger another request just created', async
   const ledger = await ensureSystemLedger(racing, 'company-1', 'rcm_gst_payable')
 
   expect(ledger.id).toBe(winner.id)
+})
+
+describe('account master groups and custom accounts', () => {
+  test('classifies bank/current, main/loan, and expense ledgers accurately', async () => {
+    const repository = new InMemoryLedgerAccountRepository()
+    const defaults = await setupDefaultChartOfAccounts(repository, {
+      companyId: 'company-1',
+      businessType: 'trading',
+    })
+    const hdfc = await createCustomLedgerAccount(repository, {
+      companyId: 'company-1',
+      code: nextLedgerCodeForPreset(defaults, 'bank'),
+      name: 'HDFC Current A/c',
+      accountType: 'asset',
+    })
+    const loan = await createCustomLedgerAccount(repository, {
+      companyId: 'company-1',
+      code: nextLedgerCodeForPreset([...defaults, hdfc], 'loan'),
+      name: 'SBI Term Loan',
+      accountType: 'liability',
+    })
+    const capital = await createCustomLedgerAccount(repository, {
+      companyId: 'company-1',
+      code: nextLedgerCodeForPreset([...defaults, hdfc, loan], 'main'),
+      name: 'Owner Capital A/c',
+      accountType: 'equity',
+    })
+
+    const all = repository.list()
+    const bankNames = all
+      .filter((account) => matchesLedgerAccountMasterGroup(account, 'bank'))
+      .map((account) => account.name)
+    const mainLoanNames = all
+      .filter((account) =>
+        matchesLedgerAccountMasterGroup(account, 'main_loan'),
+      )
+      .map((account) => account.name)
+    const expenseNames = all
+      .filter((account) => matchesLedgerAccountMasterGroup(account, 'expense'))
+      .map((account) => account.name)
+
+    expect(hdfc.code).toBe('1011')
+    expect(loan.code).toBe('2200')
+    expect(capital.code).toBe('3010')
+    expect(bankNames).toEqual(
+      expect.arrayContaining(['Cash', 'Bank', 'HDFC Current A/c']),
+    )
+    expect(bankNames).not.toContain('Customer Receivable')
+    expect(mainLoanNames).toEqual(
+      expect.arrayContaining([
+        'Opening Balance',
+        'SBI Term Loan',
+        'Owner Capital A/c',
+      ]),
+    )
+    expect(expenseNames).toEqual(
+      expect.arrayContaining(['Expenses', 'Purchase']),
+    )
+  })
+
+  test('rejects duplicate account codes or names within the same company', async () => {
+    const repository = new InMemoryLedgerAccountRepository()
+    await createCustomLedgerAccount(repository, {
+      companyId: 'company-1',
+      code: '1011',
+      name: 'ICICI Current A/c',
+      accountType: 'asset',
+    })
+
+    await expect(
+      createCustomLedgerAccount(repository, {
+        companyId: 'company-1',
+        code: '1011',
+        name: 'Axis Current A/c',
+        accountType: 'asset',
+      }),
+    ).rejects.toThrow(LedgerAccountDuplicateError)
+
+    await expect(
+      createCustomLedgerAccount(repository, {
+        companyId: 'company-1',
+        code: '1012',
+        name: 'icici current a/c',
+        accountType: 'asset',
+      }),
+    ).rejects.toThrow(LedgerAccountDuplicateError)
+  })
 })

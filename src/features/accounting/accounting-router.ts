@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { buildAccountLedger } from '#/features/accounting/account-ledger-service.ts'
 import {
+  createCustomLedgerAccount,
   listLedgerAccountsByCompany,
   setupDefaultChartOfAccounts,
 } from '#/features/accounting/chart-of-accounts.ts'
@@ -63,6 +64,13 @@ const accountLedgerInputSchema = z.object({
   to: calendarDateSchema,
 })
 
+const createLedgerAccountInputSchema = z.object({
+  companyId: z.string().uuid(),
+  code: z.string().trim().min(1).max(32),
+  name: z.string().trim().min(1).max(120),
+  accountType: z.enum(['asset', 'liability', 'equity', 'income', 'expense']),
+})
+
 export const createAccountingRouter = (
   ledgerAccountRepository: LedgerAccountRepository,
   ledgerPostingRepository: LedgerPostingRepository,
@@ -81,6 +89,24 @@ export const createAccountingRouter = (
       .input(setupChartInputSchema)
       .mutation(({ input }) => {
         return setupDefaultChartOfAccounts(ledgerAccountRepository, input)
+      }),
+    createLedgerAccount: capabilityProcedure('manage_masters')
+      .input(createLedgerAccountInputSchema)
+      .mutation(async ({ ctx, input }) => {
+        const account = await createCustomLedgerAccount(
+          ledgerAccountRepository,
+          input,
+        )
+        await recordDocumentEvent(audit, {
+          companyId: account.companyId,
+          actorUserId: ctx.userId,
+          action: 'ledger_account.created',
+          entityType: 'ledger_account',
+          entityId: account.id,
+          documentNumber: `${account.code} - ${account.name}`,
+          amount: '0.00',
+        })
+        return account
       }),
     postLedgerEntry: capabilityProcedure('post_voucher')
       .input(postLedgerEntryInputSchema)

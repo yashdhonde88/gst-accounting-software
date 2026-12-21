@@ -4,6 +4,62 @@ import type { BusinessType } from '#/features/companies/company-service.ts'
 export type LedgerAccountType =
   'asset' | 'liability' | 'equity' | 'income' | 'expense'
 
+export type LedgerAccountMasterGroup = 'bank' | 'main_loan' | 'expense'
+
+export type LedgerAccountPreset =
+  | 'bank'
+  | 'loan'
+  | 'main'
+  | 'expense'
+  | 'income'
+
+export const LEDGER_ACCOUNT_PRESETS: Record<
+  LedgerAccountPreset,
+  {
+    label: string
+    accountType: LedgerAccountType
+    codeBase: number
+    description: string
+    placeholder: string
+  }
+> = {
+  bank: {
+    label: 'Bank account / Current account',
+    accountType: 'asset',
+    codeBase: 1011,
+    description: 'Bank, current, savings, cash, or overdraft accounts.',
+    placeholder: 'e.g. HDFC Current A/c',
+  },
+  loan: {
+    label: 'Loan account',
+    accountType: 'liability',
+    codeBase: 2200,
+    description: 'Business loans, term loans, or OD borrowings.',
+    placeholder: 'e.g. SBI Term Loan',
+  },
+  main: {
+    label: 'Main account / Capital account',
+    accountType: 'equity',
+    codeBase: 3010,
+    description: 'Owner capital, drawings, or main control accounts.',
+    placeholder: 'e.g. Owner Capital A/c',
+  },
+  expense: {
+    label: 'Expense account',
+    accountType: 'expense',
+    codeBase: 5400,
+    description: 'Rent, salary, electricity, freight, or indirect expenses.',
+    placeholder: 'e.g. Office Rent',
+  },
+  income: {
+    label: 'Income account',
+    accountType: 'income',
+    codeBase: 4100,
+    description: 'Other operating income, commission, or interest received.',
+    placeholder: 'e.g. Commission Income',
+  },
+}
+
 export type LedgerAccountSystemKey =
   | 'sales'
   | 'purchase'
@@ -48,6 +104,20 @@ export class ChartAlreadySetupError extends DomainError {
     super(`Chart of accounts already exists for company: ${companyId}`)
     this.name = 'ChartAlreadySetupError'
   }
+}
+
+export class LedgerAccountDuplicateError extends DomainError {
+  constructor(message: string) {
+    super(message)
+    this.name = 'LedgerAccountDuplicateError'
+  }
+}
+
+export type CreateLedgerAccountInput = {
+  companyId: string
+  code: string
+  name: string
+  accountType: LedgerAccountType
 }
 
 type LedgerTemplate = {
@@ -294,4 +364,101 @@ export async function listLedgerAccountsByCompany(
   return [...accounts].sort((left, right) =>
     left.code.localeCompare(right.code),
   )
+}
+
+const BANK_ACCOUNT_NAME_PATTERN =
+  /\b(bank|current|savings|overdraft|cc\s*a\/c|od\s*a\/c|cash)\b/i
+const MAIN_LOAN_NAME_PATTERN =
+  /\b(loan|borrowing|capital|main|finance|mortgage|term\s*loan|od\s*loan)\b/i
+
+function numericCode(code: string): number | null {
+  const parsed = Number.parseInt(code.trim(), 10)
+  return Number.isFinite(parsed) ? parsed : null
+}
+
+/** Filters chart-of-accounts ledgers into the Account master sub-sections. */
+export function matchesLedgerAccountMasterGroup(
+  account: Pick<LedgerAccountRecord, 'code' | 'name' | 'accountType' | 'systemKey'>,
+  group: LedgerAccountMasterGroup,
+): boolean {
+  const code = numericCode(account.code)
+  if (group === 'expense') {
+    return account.accountType === 'expense'
+  }
+  if (group === 'bank') {
+    if (account.systemKey === 'bank' || account.systemKey === 'cash') {
+      return true
+    }
+    return (
+      account.accountType === 'asset' &&
+      ((code !== null && code >= 1000 && code < 1100) ||
+        BANK_ACCOUNT_NAME_PATTERN.test(account.name))
+    )
+  }
+  // main_loan: equity/capital/main accounts and loan liabilities
+  if (account.accountType === 'equity') {
+    return true
+  }
+  return (
+    account.accountType === 'liability' &&
+    ((code !== null && code >= 2200 && code < 3000) ||
+      MAIN_LOAN_NAME_PATTERN.test(account.name))
+  )
+}
+
+/** Suggests the next unused ledger code in the preset's standard range. */
+export function nextLedgerCodeForPreset(
+  accounts: ReadonlyArray<Pick<LedgerAccountRecord, 'code'>>,
+  preset: LedgerAccountPreset,
+): string {
+  const taken = new Set(accounts.map((account) => account.code.trim()))
+  let candidate = LEDGER_ACCOUNT_PRESETS[preset].codeBase
+  while (taken.has(String(candidate))) {
+    candidate += 1
+  }
+  return String(candidate)
+}
+
+export async function createCustomLedgerAccount(
+  repository: LedgerAccountRepository,
+  input: CreateLedgerAccountInput,
+): Promise<LedgerAccountRecord> {
+  const code = input.code.trim()
+  const name = input.name.trim()
+  if (!code) {
+    throw new DomainError('Account code is required.')
+  }
+  if (!name) {
+    throw new DomainError('Account name is required.')
+  }
+
+  const existing = await repository.listByCompanyId(input.companyId)
+  if (existing.some((account) => account.code.trim() === code)) {
+    throw new LedgerAccountDuplicateError(
+      `Account code "${code}" is already in use.`,
+    )
+  }
+  if (
+    existing.some(
+      (account) => account.name.trim().toLowerCase() === name.toLowerCase(),
+    )
+  ) {
+    throw new LedgerAccountDuplicateError(
+      `An account named "${name}" already exists.`,
+    )
+  }
+
+  const [created] = await repository.createMany([
+    {
+      id: crypto.randomUUID(),
+      companyId: input.companyId,
+      code,
+      name,
+      accountType: input.accountType,
+      systemKey: null,
+      isSystem: false,
+      createdAt: new Date(),
+    },
+  ])
+  return created
 }

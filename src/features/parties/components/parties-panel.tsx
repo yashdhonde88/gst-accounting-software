@@ -49,14 +49,29 @@ function partyTypeBadge(partyType: PartyType) {
   return <Badge variant={partyTypeBadgeIntent(partyType)}>{label}</Badge>
 }
 
-export function PartiesPanel() {
+export function PartiesPanel({
+  initialFilter = 'all',
+  onFilterChange,
+}: {
+  initialFilter?: 'all' | PartyType
+  onFilterChange?: (nextFilter: 'all' | PartyType) => void
+} = {}) {
   const trpc = useTRPC()
   const { companyId, isReady, error: workspaceError } = useWorkspace()
   const [query, setQuery] = React.useState('')
-  const [filter, setFilter] = React.useState<'all' | PartyType>('all')
+  const [filter, setFilter] = React.useState<'all' | PartyType>(initialFilter)
   const [editParty, setEditParty] = React.useState<PartyRecord | null>(null)
   const [statementParty, setStatementParty] =
     React.useState<PartyRecord | null>(null)
+
+  React.useEffect(() => {
+    setFilter(initialFilter)
+  }, [initialFilter])
+
+  function handleFilterChange(nextFilter: 'all' | PartyType) {
+    setFilter(nextFilter)
+    onFilterChange?.(nextFilter)
+  }
 
   const partiesQuery = usePartiesList()
   const salesQuery = useQuery(
@@ -117,20 +132,34 @@ export function PartiesPanel() {
     return matchesFilter && haystack.includes(query.trim().toLowerCase())
   })
 
+  const pageTitle =
+    filter === 'customer'
+      ? 'Customers'
+      : filter === 'supplier'
+        ? 'Suppliers'
+        : 'Customers & suppliers'
+  const newPartyLabel =
+    filter === 'customer'
+      ? 'New customer'
+      : filter === 'supplier'
+        ? 'New supplier'
+        : 'New party'
+
   return (
     <WorkspacePage
       actions={
         <CreatePartyDialog
+          defaultPartyType={filter === 'supplier' ? 'supplier' : 'customer'}
           trigger={
             <Button>
               <PlusIcon data-icon="inline-start" />
-              New party
+              {newPartyLabel}
             </Button>
           }
         />
       }
       description="GST billing address, PAN, and contact details for tax invoices."
-      title="Customers & suppliers"
+      title={pageTitle}
     >
       {workspaceError ? (
         <p className="text-sm text-destructive">{workspaceError}</p>
@@ -148,7 +177,9 @@ export function PartiesPanel() {
           </div>
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <Tabs
-              onValueChange={(value) => setFilter(value as 'all' | PartyType)}
+              onValueChange={(value) =>
+                handleFilterChange(value as 'all' | PartyType)
+              }
               value={filter}
             >
               <ScrollableTabsList>

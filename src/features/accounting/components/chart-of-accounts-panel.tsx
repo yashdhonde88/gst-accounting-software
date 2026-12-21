@@ -5,7 +5,8 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { BookOpenIcon, WalletCardsIcon } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { BookOpenIcon, PlusIcon, WalletCardsIcon } from 'lucide-react'
 
 import { toast } from 'sonner'
 
@@ -29,12 +30,16 @@ import {
 } from '#/components/ui/table.tsx'
 import { Tabs, TabsList, TabsTrigger } from '#/components/ui/tabs.tsx'
 import { AccountLedgerSheet } from '#/features/accounting/components/account-ledger-sheet.tsx'
+import { CreateLedgerAccountDialog } from '#/features/accounting/components/create-ledger-account-dialog.tsx'
+import { matchesLedgerAccountMasterGroup } from '#/features/accounting/chart-of-accounts.ts'
 import { WorkspacePage } from '#/features/app-shell/components/workspace-page.tsx'
 import { useWorkspace } from '#/features/app-shell/workspace-context.tsx'
 import { toastActionError } from '#/features/app-shell/form-error.ts'
 import { useTRPC } from '#/integrations/trpc/react.ts'
 
 import type {
+  LedgerAccountMasterGroup,
+  LedgerAccountPreset,
   LedgerAccountRecord,
   LedgerAccountType,
 } from '#/features/accounting/chart-of-accounts.ts'
@@ -56,15 +61,52 @@ function formatAccountType(accountType: LedgerAccountType) {
   return accountType.charAt(0).toUpperCase() + accountType.slice(1)
 }
 
-export function ChartOfAccountsPanel() {
+const masterGroupMeta: Record<
+  LedgerAccountMasterGroup,
+  { title: string; description: string; defaultPreset: LedgerAccountPreset }
+> = {
+  bank: {
+    title: 'Bank account / Current account',
+    description:
+      'Bank, current, savings, cash, and overdraft ledger accounts.',
+    defaultPreset: 'bank',
+  },
+  main_loan: {
+    title: 'Main account / Loan account',
+    description:
+      'Main capital, equity, opening balance, and business loan accounts.',
+    defaultPreset: 'loan',
+  },
+  expense: {
+    title: 'Expenses',
+    description:
+      'Expense ledger accounts for rent, salary, utilities, and operating costs.',
+    defaultPreset: 'expense',
+  },
+}
+
+export function ChartOfAccountsPanel({
+  group,
+  initialType,
+}: {
+  group?: LedgerAccountMasterGroup
+  initialType?: AccountTypeFilter
+} = {}) {
   const trpc = useTRPC()
   const queryClient = useQueryClient()
   const { companyId, company, capabilities, isReady, refresh } = useWorkspace()
-  const [typeFilter, setTypeFilter] = React.useState<AccountTypeFilter>('all')
+  const [typeFilter, setTypeFilter] = React.useState<AccountTypeFilter>(
+    initialType ?? 'all',
+  )
   const [searchQuery, setSearchQuery] = React.useState('')
   const [ledgerAccount, setLedgerAccount] =
     React.useState<LedgerAccountRecord | null>(null)
   const canViewLedger = capabilities.includes('view_reports')
+  const canManageMasters = capabilities.includes('manage_masters')
+
+  React.useEffect(() => {
+    setTypeFilter(initialType ?? 'all')
+  }, [initialType, group])
 
   const accountsQuery = useQuery(
     trpc.accounting.listLedgerAccounts.queryOptions(
@@ -77,11 +119,20 @@ export function ChartOfAccountsPanel() {
   )
 
   const accounts = accountsQuery.data ?? []
+  const groupAccounts = React.useMemo(
+    () =>
+      group
+        ? accounts.filter((account) =>
+            matchesLedgerAccountMasterGroup(account, group),
+          )
+        : accounts,
+    [accounts, group],
+  )
 
   const normalizedQuery = searchQuery.trim().toLowerCase()
-  const filteredAccounts = accounts
+  const filteredAccounts = groupAccounts
     .filter((account) => {
-      if (typeFilter !== 'all' && account.accountType !== typeFilter) {
+      if (!group && typeFilter !== 'all' && account.accountType !== typeFilter) {
         return false
       }
 
@@ -97,7 +148,7 @@ export function ChartOfAccountsPanel() {
     .sort((left, right) => left.code.localeCompare(right.code))
 
   const typeCounts: Record<AccountTypeFilter, number> = {
-    all: accounts.length,
+    all: groupAccounts.length,
     asset: 0,
     liability: 0,
     equity: 0,
@@ -105,7 +156,7 @@ export function ChartOfAccountsPanel() {
     expense: 0,
   }
 
-  for (const account of accounts) {
+  for (const account of groupAccounts) {
     typeCounts[account.accountType] += 1
   }
 
@@ -134,11 +185,50 @@ export function ChartOfAccountsPanel() {
   const hasAccounts = accounts.length > 0
   const hasFilteredResults = filteredAccounts.length > 0
   const isLoading = accountsQuery.isLoading || !isReady
+  const activeMeta = group ? masterGroupMeta[group] : null
+  const pageTitle = activeMeta?.title ?? 'Chart of accounts'
+  const pageDescription =
+    activeMeta?.description ??
+    'Company ledgers used for posting sales, purchases, GST, and cash movements.'
+  const defaultPreset: LedgerAccountPreset =
+    activeMeta?.defaultPreset ??
+    (typeFilter === 'expense'
+      ? 'expense'
+      : typeFilter === 'income'
+        ? 'income'
+        : typeFilter === 'liability'
+          ? 'loan'
+          : typeFilter === 'equity'
+            ? 'main'
+            : 'bank')
 
   return (
     <WorkspacePage
-      description="Company ledgers used for posting sales, purchases, GST, and cash movements."
-      title="Chart of accounts"
+      actions={
+        hasAccounts ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {group === 'expense' ? (
+              <Button asChild variant="outline">
+                <Link to="/app/expenses">Record expense</Link>
+              </Button>
+            ) : null}
+            {canManageMasters ? (
+              <CreateLedgerAccountDialog
+                accounts={accounts}
+                defaultPreset={defaultPreset}
+                trigger={
+                  <Button>
+                    <PlusIcon data-icon="inline-start" />
+                    New account
+                  </Button>
+                }
+              />
+            ) : null}
+          </div>
+        ) : undefined
+      }
+      description={pageDescription}
+      title={pageTitle}
     >
       {isLoading ? (
         <Card className="flex flex-1 items-center justify-center">
@@ -175,7 +265,7 @@ export function ChartOfAccountsPanel() {
               <div className="flex flex-col gap-1">
                 <CardTitle>Ledgers</CardTitle>
                 <CardDescription>
-                  {accounts.length} accounts ·{' '}
+                  {groupAccounts.length} accounts ·{' '}
                   {company?.businessType ?? 'company'}
                 </CardDescription>
               </div>
@@ -186,23 +276,25 @@ export function ChartOfAccountsPanel() {
                 wrapperClassName="w-full max-w-xs"
               />
             </div>
-            <Tabs
-              onValueChange={(value) =>
-                setTypeFilter(value as AccountTypeFilter)
-              }
-              value={typeFilter}
-            >
-              <TabsList className="h-auto w-full flex-wrap justify-start">
-                {accountTypeTabs.map((tab) => (
-                  <TabsTrigger key={tab.value} value={tab.value}>
-                    {tab.label}
-                    <Badge className="ml-1.5" variant="neutral">
-                      {typeCounts[tab.value]}
-                    </Badge>
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
+            {!group ? (
+              <Tabs
+                onValueChange={(value) =>
+                  setTypeFilter(value as AccountTypeFilter)
+                }
+                value={typeFilter}
+              >
+                <TabsList className="h-auto w-full flex-wrap justify-start">
+                  {accountTypeTabs.map((tab) => (
+                    <TabsTrigger key={tab.value} value={tab.value}>
+                      {tab.label}
+                      <Badge className="ml-1.5" variant="neutral">
+                        {typeCounts[tab.value]}
+                      </Badge>
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
+            ) : null}
           </CardHeader>
           <CardContent className="p-0">
             {hasFilteredResults ? (

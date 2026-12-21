@@ -236,4 +236,36 @@ describe('accountingRouter.accountLedger', () => {
       }),
     ).rejects.toThrow(/not permitted/)
   })
+
+  test('creates custom ledger accounts for users with manage_masters', async () => {
+    const { caller, companyId } = await setup('owner')
+
+    const created = await caller.accounting.createLedgerAccount({
+      companyId,
+      code: '1011',
+      name: 'HDFC Current A/c',
+      accountType: 'asset',
+    })
+
+    expect(created).toMatchObject({
+      companyId,
+      code: '1011',
+      name: 'HDFC Current A/c',
+      accountType: 'asset',
+      isSystem: false,
+    })
+
+    const listed = await caller.accounting.listLedgerAccounts({ companyId })
+    expect(listed.map((account) => account.name)).toContain('HDFC Current A/c')
+
+    const readonlySetup = await setup('readonly')
+    await expect(
+      readonlySetup.caller.accounting.createLedgerAccount({
+        companyId: readonlySetup.companyId,
+        code: '2200',
+        name: 'Term Loan',
+        accountType: 'liability',
+      }),
+    ).rejects.toThrow(/not permitted/)
+  })
 })
