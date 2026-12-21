@@ -1,6 +1,6 @@
 import {
   SUBSCRIPTION_PLAN_LABELS,
-  hasToolAccessForPlan,
+  resolveSignedInUserPlan,
 } from '#/features/subscriptions/subscription-plan.ts'
 import { createTRPCRouter, publicProcedure } from '#/integrations/trpc/init.ts'
 
@@ -18,12 +18,13 @@ export function createSubscriptionsRouter(store: SubscriptionStore) {
         }
       }
 
-      const plan = await store.getUserPlan(ctx.session.user.id)
+      const storedPlan = await store.getUserPlan(ctx.session.user.id)
+      const effectivePlan = resolveSignedInUserPlan(storedPlan)
       return {
         signedIn: true,
-        hasToolAccess: hasToolAccessForPlan(plan),
-        plan,
-        planLabel: plan ? SUBSCRIPTION_PLAN_LABELS[plan] : null,
+        hasToolAccess: true,
+        plan: effectivePlan,
+        planLabel: SUBSCRIPTION_PLAN_LABELS[effectivePlan],
       }
     }),
   })

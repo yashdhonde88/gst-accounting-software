@@ -104,7 +104,7 @@ export function ToolPage({
   belowArticle?: React.ReactNode
 }) {
   const tool = TOOLS[slug]
-  const { hasToolAccess, isPending, signedIn } = useToolAccess()
+  const { hasToolAccess, isPending } = useToolAccess()
   const crumbs = [
     { label: 'Free tools', to: '/tools' as const },
     extraCrumb ? { label: tool.name, to: toolPath(slug) } : { label: tool.name },
@@ -118,7 +118,6 @@ export function ToolPage({
         <ToolAccessGate
           hasToolAccess={hasToolAccess}
           isPending={isPending}
-          signedIn={signedIn}
           toolName={tool.name}
         >
           {children}
@@ -129,7 +128,7 @@ export function ToolPage({
       {belowArticle}
       <LandingFaq align="start" id="faq" items={tool.faq} title={`${tool.name}: common questions`} />
       <section className="mx-auto max-w-6xl px-4 pb-16" data-ui="chrome">
-        <h2 className="font-heading text-xl font-semibold tracking-tight">More GST tools</h2>
+        <h2 className="font-heading text-xl font-semibold tracking-tight">More free GST tools</h2>
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {TOOL_SLUGS.filter((other) => other !== slug).map((other) => (
             <ToolCard key={other} locked={!hasToolAccess} slug={other} />

@@ -31,7 +31,14 @@ export function normalizeSubscriptionPlan(
   return normalized as SubscriptionPlanId
 }
 
-/** Tool access unlocks only when a user holds an active subscription plan. */
+/** Registered users default to the Free plan when no paid tier is assigned. */
+export function resolveSignedInUserPlan(
+  storedPlan: string | null | undefined,
+): SubscriptionPlanId {
+  return normalizeSubscriptionPlan(storedPlan) ?? 'free'
+}
+
+/** Tool access unlocks for any signed-in registered user or explicit plan. */
 export function hasToolAccessForPlan(
   plan: string | null | undefined,
 ): boolean {

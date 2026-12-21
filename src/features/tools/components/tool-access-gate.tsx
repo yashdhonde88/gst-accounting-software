@@ -14,33 +14,40 @@ import {
   CardTitle,
 } from '#/components/ui/card.tsx'
 import { useTRPC } from '#/integrations/trpc/react.ts'
+import { authClient } from '#/lib/auth-client.ts'
 
 export function useToolAccess() {
   const trpc = useTRPC()
+  const { data: session, isPending: isSessionPending } = authClient.useSession()
+  const isSignedInClient = Boolean(session?.user)
+
   const query = useQuery({
     ...trpc.subscriptions.toolAccess.queryOptions(),
+    enabled: isSignedInClient,
     retry: false,
   })
 
+  const signedIn = isSignedInClient || Boolean(query.data?.signedIn)
+  const hasToolAccess = signedIn || Boolean(query.data?.hasToolAccess)
+
   return {
-    hasToolAccess: Boolean(query.data?.hasToolAccess),
-    signedIn: Boolean(query.data?.signedIn),
-    plan: query.data?.plan ?? null,
-    planLabel: query.data?.planLabel ?? null,
-    isPending: query.isPending,
+    hasToolAccess,
+    signedIn,
+    plan: query.data?.plan ?? (signedIn ? 'free' : null),
+    planLabel: query.data?.planLabel ?? (signedIn ? 'Free' : null),
+    isPending: isSessionPending || (isSignedInClient && query.isPending),
   }
 }
 
 export function ToolAccessGate({
   toolName,
   hasToolAccess,
-  signedIn,
   isPending,
   children,
 }: {
   toolName: string
   hasToolAccess: boolean
-  signedIn: boolean
+  signedIn?: boolean
   isPending: boolean
   children: React.ReactNode
 }) {
@@ -69,41 +76,44 @@ export function ToolAccessGate({
             </div>
             <Badge variant="warning">
               <LockIcon data-icon="inline-start" />
-              Tool access locked
+              Free account required
             </Badge>
             <CardTitle className="font-heading text-xl font-semibold">
-              Take a subscription plan first
+              Sign up to unlock {toolName}
             </CardTitle>
             <CardDescription className="text-sm">
-              Unlock {toolName} and all 7 GST tools by activating a BRH Books
-              subscription plan.
+              Create a free BRH Books account to unlock {toolName} and access
+              all 7 GST tools immediately.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            <p className="text-xs text-muted-foreground">
-              {isPending
-                ? 'Checking your subscription plan...'
-                : signedIn
-                  ? 'Your current account does not have an active subscription plan.'
-                  : 'Already have an active subscription? Sign in to unlock this tool.'}
-            </p>
             <div className="flex flex-col gap-2 sm:flex-row">
               <Button asChild className="flex-1" size="lg">
-                <Link to="/pricing">
-                  Take a subscription plan
+                <Link to="/signup">
+                  Sign up free
                   <ArrowRightIcon data-icon="inline-end" />
                 </Link>
               </Button>
-              {!signedIn ? (
-                <Button asChild className="flex-1" size="lg" variant="outline">
-                  <Link to="/login">Sign in</Link>
-                </Button>
-              ) : (
-                <Button asChild className="flex-1" size="lg" variant="outline">
-                  <Link to="/contact">Contact support</Link>
-                </Button>
-              )}
+              <Button asChild className="flex-1" size="lg" variant="outline">
+                <Link to="/login">Sign in</Link>
+              </Button>
             </div>
+            <p className="text-xs text-muted-foreground">
+              {isPending ? (
+                'Checking your account session...'
+              ) : (
+                <>
+                  Looking for higher volume or team features?{' '}
+                  <Link
+                    className="font-medium text-foreground underline-offset-4 hover:underline"
+                    to="/pricing"
+                  >
+                    Take a subscription plan
+                  </Link>
+                  .
+                </>
+              )}
+            </p>
           </CardContent>
         </Card>
       </div>

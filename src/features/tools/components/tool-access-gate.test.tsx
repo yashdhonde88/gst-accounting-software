@@ -16,6 +16,7 @@ import {
 } from '#/features/tools/components/tool-pages.tsx'
 
 const mockToolAccessFn = vi.fn()
+const mockUseSession = vi.fn()
 
 vi.mock('#/integrations/trpc/react.ts', () => ({
   useTRPC: () => ({
@@ -38,6 +39,7 @@ vi.mock('#/integrations/trpc/react.ts', () => ({
 vi.mock('#/lib/auth-client.ts', () => ({
   authClient: {
     getSession: vi.fn(async () => ({ data: null })),
+    useSession: () => mockUseSession(),
   },
 }))
 
@@ -96,14 +98,15 @@ function renderToolRoute(initialPath: '/tools' | '/tools/gst-calculator') {
   )
 }
 
-describe('GST tools subscription lock', () => {
+describe('GST tools registration lock', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockUseSession.mockReturnValue({ data: null, isPending: false })
   })
 
   afterEach(cleanup)
 
-  test('shows subscription lock overlay and /pricing CTA when opening an individual tool without a plan', async () => {
+  test('shows lock overlay with /signup, /login, and /pricing links for signed-out visitors', async () => {
     mockToolAccessFn.mockResolvedValue({
       signedIn: false,
       hasToolAccess: false,
@@ -113,25 +116,29 @@ describe('GST tools subscription lock', () => {
 
     renderToolRoute('/tools/gst-calculator')
 
-    expect(await screen.findByText('Tool access locked')).toBeTruthy()
+    expect(await screen.findByText('Free account required')).toBeTruthy()
     expect(
-      screen.getByText('Take a subscription plan first'),
+      screen.getByText('Sign up to unlock GST calculator'),
     ).toBeTruthy()
 
-    const planCta = screen.getByRole('link', {
-      name: /take a subscription plan/i,
-    })
-    expect(planCta.getAttribute('href')).toBe('/pricing')
+    const signupLink = screen.getByRole('link', { name: /sign up free/i })
+    expect(signupLink.getAttribute('href')).toBe('/signup')
+
     const signInLinks = screen.getAllByRole('link', { name: /^sign in$/i })
     expect(signInLinks.length).toBeGreaterThanOrEqual(2)
     expect(
       signInLinks.every((link) => link.getAttribute('href') === '/login'),
     ).toBe(true)
+
+    const planLink = screen.getByRole('link', {
+      name: /take a subscription plan/i,
+    })
+    expect(planLink.getAttribute('href')).toBe('/pricing')
   })
 
-  test('shows Locked badges on /tools cards until a subscription plan is active', async () => {
+  test('shows Locked badges on /tools cards until the user signs up or signs in', async () => {
     mockToolAccessFn.mockResolvedValue({
-      signedIn: true,
+      signedIn: false,
       hasToolAccess: false,
       plan: null,
       planLabel: null,
@@ -141,20 +148,39 @@ describe('GST tools subscription lock', () => {
 
     expect(
       await screen.findByText(
-        'Individual GST tools require an active subscription plan to unlock.',
+        'Sign up free or sign in to unlock all 7 GST tools.',
       ),
     ).toBeTruthy()
     expect(screen.getAllByText('Locked')).toHaveLength(7)
   })
 
-  test('unlocks the individual tool cleanly when an active subscription plan is present', async () => {
+  test('unlocks all free tools immediately after user registration and sign-in', async () => {
+    mockUseSession.mockReturnValue({
+      data: {
+        user: {
+          id: 'u-registered',
+          email: 'newuser@brhbooks.in',
+          name: 'New User',
+        },
+        session: { id: 's-1', userId: 'u-registered' },
+      },
+      isPending: false,
+    })
     mockToolAccessFn.mockResolvedValue({
       signedIn: true,
       hasToolAccess: true,
-      plan: 'standard',
-      planLabel: 'Standard',
+      plan: 'free',
+      planLabel: 'Free',
     })
 
+    renderToolRoute('/tools')
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Free GST tools' }),
+    ).toBeTruthy()
+    expect(screen.queryByText('Locked')).toBeNull()
+
+    cleanup()
     renderToolRoute('/tools/gst-calculator')
 
     expect(
@@ -163,8 +189,9 @@ describe('GST tools subscription lock', () => {
         name: /gst calculator/i,
       }),
     ).toBeTruthy()
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(screen.queryByText('Tool access locked')).toBeNull()
-    expect(screen.queryByText('Take a subscription plan first')).toBeNull()
+    expect(screen.queryByText('Free account required')).toBeNull()
+    expect(
+      screen.queryByText('Sign up to unlock GST calculator'),
+    ).toBeNull()
   })
 })

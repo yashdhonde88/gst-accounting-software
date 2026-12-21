@@ -25,7 +25,7 @@ describe('subscriptions tRPC router', () => {
     })
   }
 
-  it('keeps GST tools locked when signed out or without an active plan', async () => {
+  it('locks GST tools for signed-out visitors and unlocks Free plan upon signup/sign-in', async () => {
     const store = new InMemorySubscriptionStore()
 
     const anonCaller = setupCaller(null, store)
@@ -36,18 +36,18 @@ describe('subscriptions tRPC router', () => {
       planLabel: null,
     })
 
-    const unsubscribedCaller = setupCaller('user-free-locked', store)
+    const newlyRegisteredCaller = setupCaller('user-new-signup', store)
     await expect(
-      unsubscribedCaller.subscriptions.toolAccess(),
+      newlyRegisteredCaller.subscriptions.toolAccess(),
     ).resolves.toEqual({
       signedIn: true,
-      hasToolAccess: false,
-      plan: null,
-      planLabel: null,
+      hasToolAccess: true,
+      plan: 'free',
+      planLabel: 'Free',
     })
   })
 
-  it('unlocks GST tools when a subscription plan is assigned to the user', async () => {
+  it('keeps explicit paid tier label when assigned to the user', async () => {
     const store = new InMemorySubscriptionStore()
     store.setPlan('user-pro', 'professional')
 

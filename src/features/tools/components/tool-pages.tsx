@@ -44,15 +44,20 @@ export function ToolsHubPage() {
                 <LockIcon className="size-4" />
               </span>
               <span className="text-foreground">
-                Individual GST tools require an active subscription plan to unlock.
+                Sign up free or sign in to unlock all 7 GST tools.
               </span>
             </div>
-            <Button asChild size="sm">
-              <Link to="/pricing">
-                Take a subscription plan
-                <ArrowRightIcon data-icon="inline-end" />
-              </Link>
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button asChild size="sm">
+                <Link to="/signup">
+                  Sign up free
+                  <ArrowRightIcon data-icon="inline-end" />
+                </Link>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link to="/login">Sign in</Link>
+              </Button>
+            </div>
           </div>
         ) : null}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

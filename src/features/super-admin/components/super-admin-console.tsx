@@ -232,7 +232,7 @@ function UsersTable({
                         {SUBSCRIPTION_PLAN_LABELS[entry.subscriptionPlan]} plan
                       </Badge>
                     ) : (
-                      <Badge variant="outline">No plan</Badge>
+                      <Badge variant="outline">Free (Default)</Badge>
                     )}
                   </div>
                 </TableCell>

@@ -68,7 +68,7 @@ function SubscriptionPlanField({
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={NO_PLAN_VALUE}>
-            No active plan (GST tools locked)
+            Free (Default after signup)
           </SelectItem>
           {SUBSCRIPTION_PLAN_IDS.map((planId) => (
             <SelectItem key={planId} value={planId}>
@@ -78,7 +78,8 @@ function SubscriptionPlanField({
         </SelectContent>
       </Select>
       <span className="text-[11px] text-muted-foreground">
-        Users with an active plan unlock all individual GST tools.
+        Signed-up users get free GST tools automatically; assign a paid tier as
+        needed.
       </span>
     </div>
   )
