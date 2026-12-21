@@ -135,3 +135,30 @@ describe('customers outside India', () => {
     ).rejects.toThrow('Only customers can be outside India.')
   })
 })
+
+describe('expense and bank party types', () => {
+  test('creates expense and bank account parties without receivable/payable mapping', async () => {
+    const caller = makeCaller()
+
+    const expenseParty = await caller.parties.create({
+      ...newParty,
+      name: 'Office Rent Vendor',
+      partyType: 'expense',
+      receivableAccountId: null,
+      payableAccountId: null,
+      gstin: null,
+    })
+
+    const bankParty = await caller.parties.create({
+      ...newParty,
+      name: 'HDFC Current Account',
+      partyType: 'bank',
+      receivableAccountId: null,
+      payableAccountId: null,
+      gstin: null,
+    })
+
+    expect(expenseParty.partyType).toBe('expense')
+    expect(bankParty.partyType).toBe('bank')
+  })
+})

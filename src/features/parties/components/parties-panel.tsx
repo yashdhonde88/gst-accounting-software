@@ -42,10 +42,14 @@ import type {
 function partyTypeBadge(partyType: PartyType) {
   const label =
     partyType === 'customer'
-      ? 'Customer'
+      ? 'Client'
       : partyType === 'supplier'
         ? 'Supplier'
-        : 'Both'
+        : partyType === 'expense'
+          ? 'Expenses'
+          : partyType === 'bank'
+            ? 'Bank account'
+            : 'Both'
   return <Badge variant={partyTypeBadgeIntent(partyType)}>{label}</Badge>
 }
 
@@ -149,7 +153,7 @@ export function PartiesPanel({
     <WorkspacePage
       actions={
         <CreatePartyDialog
-          defaultPartyType={filter === 'supplier' ? 'supplier' : 'customer'}
+          defaultPartyType={filter === 'all' ? 'customer' : filter}
           trigger={
             <Button>
               <PlusIcon data-icon="inline-start" />
@@ -184,8 +188,10 @@ export function PartiesPanel({
             >
               <ScrollableTabsList>
                 <TabsTrigger value="all">All</TabsTrigger>
-                <TabsTrigger value="customer">Customers</TabsTrigger>
+                <TabsTrigger value="customer">Clients</TabsTrigger>
                 <TabsTrigger value="supplier">Suppliers</TabsTrigger>
+                <TabsTrigger value="expense">Expenses</TabsTrigger>
+                <TabsTrigger value="bank">Bank account</TabsTrigger>
                 <TabsTrigger value="both">Both</TabsTrigger>
               </ScrollableTabsList>
             </Tabs>

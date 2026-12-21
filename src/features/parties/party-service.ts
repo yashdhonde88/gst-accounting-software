@@ -4,7 +4,7 @@ import {
   resolvePartyShippingAddress,
 } from '#/features/parties/party-address.ts'
 
-export type PartyType = 'customer' | 'supplier' | 'both'
+export type PartyType = 'customer' | 'supplier' | 'both' | 'expense' | 'bank'
 
 export type PartyContactFields = {
   pan?: string

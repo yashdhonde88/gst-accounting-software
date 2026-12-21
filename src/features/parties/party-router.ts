@@ -66,7 +66,7 @@ const partyContactFieldsSchema = {
 const createPartyInputSchema = z.object({
   companyId: z.string().uuid(),
   name: z.string().min(1),
-  partyType: z.enum(['customer', 'supplier', 'both']),
+  partyType: z.enum(['customer', 'supplier', 'both', 'expense', 'bank']),
   gstin: partyGstinSchema,
   stateCode: z.string().length(2),
   creditLimit: z.string().nullable(),
@@ -81,7 +81,7 @@ const updatePartyInputSchema = z.object({
   id: z.string().uuid(),
   companyId: z.string().uuid(),
   name: z.string().min(1),
-  partyType: z.enum(['customer', 'supplier', 'both']),
+  partyType: z.enum(['customer', 'supplier', 'both', 'expense', 'bank']),
   gstin: partyGstinSchema,
   stateCode: z.string().length(2),
   creditLimit: z.string().nullable(),

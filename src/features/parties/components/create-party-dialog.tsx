@@ -455,9 +455,13 @@ export function CreatePartyDialog({
                 </SelectTrigger>
                 <SelectContent position="popper">
                   <SelectGroup>
-                    <SelectItem value="customer">Customer</SelectItem>
+                    <SelectItem value="customer">Client</SelectItem>
                     <SelectItem value="supplier">Supplier</SelectItem>
-                    <SelectItem value="both">Both</SelectItem>
+                    <SelectItem value="expense">Expenses</SelectItem>
+                    <SelectItem value="bank">Bank account</SelectItem>
+                    {party?.partyType === 'both' ? (
+                      <SelectItem value="both">Both</SelectItem>
+                    ) : null}
                   </SelectGroup>
                 </SelectContent>
               </Select>
