@@ -164,46 +164,13 @@ describe('Masters submenus', () => {
 })
 
 describe('Accounts section', () => {
-  test('replaces Payments & banking with Receipt, Payment, and Expenses', () => {
-    expect(
-      appNav.some(
-        (section) =>
-          section.kind === 'group' && section.label === 'Payments & banking',
-      ),
-    ).toBe(false)
-
-    const accounts = appNav.find(
-      (section) => section.kind === 'group' && section.label === 'Accounts',
-    )
-    expect(accounts?.kind).toBe('group')
-    if (!accounts || accounts.kind !== 'group') return
-
-    expect(accounts.items.map((item) => item.label)).toEqual([
-      'Receipt',
-      'Payment',
-      'Expenses',
-    ])
-    expect(
-      isAppNavPathActive('/app/payments', '/app/payments', {
-        mode: 'receipts',
-      }),
-    ).toBe(true)
-    expect(
-      isAppNavPathActive(
-        '/app/payments',
-        '/app/payments',
-        { mode: 'payments' },
-        { mode: 'payments' },
-      ),
-    ).toBe(true)
-    expect(
-      isAppNavPathActive(
-        '/app/payments',
-        '/app/payments',
-        { mode: 'receipts' },
-        { mode: 'payments' },
-      ),
-    ).toBe(false)
+  test('is a single direct link to /app/accounts without Receipt, Payment, or Expenses sub-items', () => {
+    const accounts = appNav.find((section) => section.label === 'Accounts')
+    expect(accounts).toMatchObject({
+      kind: 'link',
+      label: 'Accounts',
+      path: '/app/accounts',
+    })
   })
 })
 

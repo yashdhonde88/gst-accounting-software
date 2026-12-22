@@ -1,8 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import {
   ArchiveIcon,
-  ArrowUpRightIcon,
-  BanknoteIcon,
   BookOpenIcon,
   BookUserIcon,
   BoxIcon,
@@ -11,7 +9,6 @@ import {
   BuildingIcon,
   ClipboardListIcon,
   ContactIcon,
-  CreditCardIcon,
   CuboidIcon,
   DatabaseIcon,
   FileBarChartIcon,
@@ -58,6 +55,7 @@ export type AppNavPath =
   | '/app/purchases'
   | '/app/purchase-orders'
   | '/app/purchase-grns'
+  | '/app/accounts'
   | '/app/payments'
   | '/app/bank-reconciliation'
   | '/app/expenses'
@@ -161,24 +159,10 @@ export const appNav: Array<AppNavSection> = [
     ],
   },
   {
-    kind: 'group',
+    kind: 'link',
     label: 'Accounts',
+    path: '/app/accounts',
     icon: WalletIcon,
-    items: [
-      {
-        label: 'Receipt',
-        path: '/app/payments',
-        search: { mode: 'receipts' },
-        icon: BanknoteIcon,
-      },
-      {
-        label: 'Payment',
-        path: '/app/payments',
-        search: { mode: 'payments' },
-        icon: ArrowUpRightIcon,
-      },
-      { label: 'Expenses', path: '/app/expenses', icon: CreditCardIcon },
-    ],
   },
   {
     kind: 'group',

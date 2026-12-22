@@ -23,6 +23,7 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as AlternativesCompetitorRouteImport } from './routes/alternatives/$competitor'
+import { Route as AppAccountsRouteImport } from './routes/app/accounts'
 import { Route as AppAssistantRouteImport } from './routes/app/assistant'
 import { Route as AppBankReconciliationRouteImport } from './routes/app/bank-reconciliation'
 import { Route as AppDashboardRouteImport } from './routes/app/dashboard'
@@ -150,6 +151,11 @@ const AlternativesCompetitorRoute = AlternativesCompetitorRouteImport.update({
   id: '/alternatives/$competitor',
   path: '/alternatives/$competitor',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AppAccountsRoute = AppAccountsRouteImport.update({
+  id: '/accounts',
+  path: '/accounts',
+  getParentRoute: () => AppRoute,
 } as any)
 const AppAssistantRoute = AppAssistantRouteImport.update({
   id: '/assistant',
@@ -460,6 +466,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/alternatives/$competitor': typeof AlternativesCompetitorRoute
+  '/app/accounts': typeof AppAccountsRoute
   '/app/assistant': typeof AppAssistantRoute
   '/app/bank-reconciliation': typeof AppBankReconciliationRoute
   '/app/dashboard': typeof AppDashboardRoute
@@ -533,6 +540,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/alternatives/$competitor': typeof AlternativesCompetitorRoute
+  '/app/accounts': typeof AppAccountsRoute
   '/app/assistant': typeof AppAssistantRoute
   '/app/bank-reconciliation': typeof AppBankReconciliationRoute
   '/app/dashboard': typeof AppDashboardRoute
@@ -605,6 +613,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/alternatives/$competitor': typeof AlternativesCompetitorRoute
+  '/app/accounts': typeof AppAccountsRoute
   '/app/assistant': typeof AppAssistantRoute
   '/app/bank-reconciliation': typeof AppBankReconciliationRoute
   '/app/dashboard': typeof AppDashboardRoute
@@ -680,6 +689,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/alternatives/$competitor'
+    | '/app/accounts'
     | '/app/assistant'
     | '/app/bank-reconciliation'
     | '/app/dashboard'
@@ -753,6 +763,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/alternatives/$competitor'
+    | '/app/accounts'
     | '/app/assistant'
     | '/app/bank-reconciliation'
     | '/app/dashboard'
@@ -824,6 +835,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/alternatives/$competitor'
+    | '/app/accounts'
     | '/app/assistant'
     | '/app/bank-reconciliation'
     | '/app/dashboard'
@@ -1023,6 +1035,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/alternatives/$competitor'
       preLoaderRoute: typeof AlternativesCompetitorRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/app/accounts': {
+      id: '/app/accounts'
+      path: '/accounts'
+      fullPath: '/app/accounts'
+      preLoaderRoute: typeof AppAccountsRouteImport
+      parentRoute: typeof AppRoute
     }
     '/app/assistant': {
       id: '/app/assistant'
@@ -1463,6 +1482,7 @@ const AppSalesRouteWithChildren = AppSalesRoute._addFileChildren(
 )
 
 interface AppRouteChildren {
+  AppAccountsRoute: typeof AppAccountsRoute
   AppAssistantRoute: typeof AppAssistantRoute
   AppBankReconciliationRoute: typeof AppBankReconciliationRoute
   AppDashboardRoute: typeof AppDashboardRoute
@@ -1490,6 +1510,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppAccountsRoute: AppAccountsRoute,
   AppAssistantRoute: AppAssistantRoute,
   AppBankReconciliationRoute: AppBankReconciliationRoute,
   AppDashboardRoute: AppDashboardRoute,
@@ -1572,13 +1593,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
