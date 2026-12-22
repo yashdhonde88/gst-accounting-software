@@ -209,6 +209,7 @@ export function PartiesPanel({
               <ScrollableTabsList>
                 <TabsTrigger value="all">All</TabsTrigger>
                 <TabsTrigger value="customer">Clients</TabsTrigger>
+                <TabsTrigger value="supplier">Suppliers</TabsTrigger>
                 <TabsTrigger value="income">Income</TabsTrigger>
                 <TabsTrigger value="expense">Expenses</TabsTrigger>
                 <TabsTrigger value="bank">Bank a/c</TabsTrigger>

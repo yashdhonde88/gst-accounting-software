@@ -456,13 +456,11 @@ export function CreatePartyDialog({
                 <SelectContent position="popper">
                   <SelectGroup>
                     <SelectItem value="customer">Client</SelectItem>
+                    <SelectItem value="supplier">Supplier</SelectItem>
                     <SelectItem value="income">Income</SelectItem>
                     <SelectItem value="expense">Expenses</SelectItem>
                     <SelectItem value="bank">Bank a/c</SelectItem>
                     <SelectItem value="bank_loan">Bank A/C loan</SelectItem>
-                    {party?.partyType === 'supplier' ? (
-                      <SelectItem value="supplier">Supplier</SelectItem>
-                    ) : null}
                     {party?.partyType === 'both' ? (
                       <SelectItem value="both">Both</SelectItem>
                     ) : null}
