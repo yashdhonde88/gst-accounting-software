@@ -1150,19 +1150,18 @@ function VoucherEntryForm({
                     selectedId={partyId}
                   />
                   {party ? (
-                    <div className="flex flex-col gap-1">
-                      <div className="flex flex-col gap-0.5 text-xs text-muted-foreground">
-                        {party.gstin ? (
-                          <span className="break-all font-mono">
-                            {party.gstin}
-                          </span>
-                        ) : (
-                          <span>Unregistered</span>
-                        )}
-                        <span className="break-words">
-                          {stateLabel(placeOfSupply)}
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+                      {party.gstin ? (
+                        <span className="break-all font-mono">
+                          {party.gstin}
                         </span>
-                      </div>
+                      ) : (
+                        <span>Unregistered</span>
+                      )}
+                      <span aria-hidden="true">·</span>
+                      <span className="break-words">
+                        {stateLabel(placeOfSupply)}
+                      </span>
                       {showsGst ? <SupplyRegionBadge region={region} /> : null}
                     </div>
                   ) : null}
@@ -1280,19 +1279,18 @@ function VoucherEntryForm({
                     selectedId={partyId}
                   />
                   {party ? (
-                    <div className="flex flex-col gap-1">
-                      <div className="flex flex-col gap-0.5 text-xs text-muted-foreground">
-                        {party.gstin ? (
-                          <span className="break-all font-mono">
-                            {party.gstin}
-                          </span>
-                        ) : (
-                          <span>Unregistered</span>
-                        )}
-                        <span className="break-words">
-                          {stateLabel(placeOfSupply)}
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+                      {party.gstin ? (
+                        <span className="break-all font-mono">
+                          {party.gstin}
                         </span>
-                      </div>
+                      ) : (
+                        <span>Unregistered</span>
+                      )}
+                      <span aria-hidden="true">·</span>
+                      <span className="break-words">
+                        {stateLabel(placeOfSupply)}
+                      </span>
                       {showsGst ? <SupplyRegionBadge region={region} /> : null}
                     </div>
                   ) : null}
