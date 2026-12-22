@@ -496,10 +496,27 @@ body {
 [data-voucher-grid] th[data-voucher-col='item'],
 [data-voucher-grid] td[data-voucher-col='item'] {
   width: auto;
+  min-width: 11rem;
+}
+
+[data-voucher-grid] th[data-voucher-col='batch'],
+[data-voucher-grid] td[data-voucher-col='batch'] {
+  width: 6.25rem;
+  @apply px-1;
+}
+
+[data-voucher-grid] th[data-voucher-col='mfg'],
+[data-voucher-grid] td[data-voucher-col='mfg'],
+[data-voucher-grid] th[data-voucher-col='exp'],
+[data-voucher-grid] td[data-voucher-col='exp'] {
+  width: 8.25rem;
+  @apply px-1;
 }
 
 [data-voucher-grid] th[data-voucher-col='qty'],
-[data-voucher-grid] td[data-voucher-col='qty'] {
+[data-voucher-grid] td[data-voucher-col='qty'],
+[data-voucher-grid] th[data-voucher-col='free'],
+[data-voucher-grid] td[data-voucher-col='free'] {
   width: 4.5rem;
   @apply px-1;
 }
@@ -527,6 +544,8 @@ body {
 
 [data-voucher-grid] th[data-voucher-col='taxable'],
 [data-voucher-grid] td[data-voucher-col='taxable'],
+[data-voucher-grid] th[data-voucher-col='taxable-gst'],
+[data-voucher-grid] td[data-voucher-col='taxable-gst'],
 [data-voucher-grid] th[data-voucher-col='total'],
 [data-voucher-grid] td[data-voucher-col='total'],
 [data-voucher-grid] th[data-voucher-col='gst'],
@@ -545,6 +564,7 @@ body {
 }
 
 [data-voucher-grid] td[data-voucher-col='qty'] [data-voucher-grid-control],
+[data-voucher-grid] td[data-voucher-col='free'] [data-voucher-grid-control],
 [data-voucher-grid] td[data-voucher-col='disc'] [data-voucher-grid-control] {
   @apply px-1 text-center;
 }

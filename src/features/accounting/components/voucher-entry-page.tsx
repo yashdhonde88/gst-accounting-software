@@ -718,6 +718,10 @@ function VoucherEntryForm({
       gstRate: item.gstRate,
       unit: item.baseUnit,
       uqc: uqcForUnit(item.baseUnit),
+      batchNo: item.alternateUnit,
+      manufactureDate: item.manufactureDate ?? '',
+      expiryDate: item.expiryDate ?? '',
+      freeQuantity: '',
       rate: listRate ?? (isSales ? item.saleRate : item.purchaseRate),
       godownName: godown,
     }
@@ -1600,16 +1604,17 @@ function VoucherEntryForm({
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     <TableHead data-voucher-col="item">Item</TableHead>
+                    <TableHead data-voucher-col="batch">Batch no</TableHead>
+                    <TableHead data-voucher-col="mfg">MFG</TableHead>
+                    <TableHead data-voucher-col="exp">EXP</TableHead>
                     <TableHead data-voucher-col="qty">Qty</TableHead>
                     <TableHead data-voucher-col="unit">Unit</TableHead>
+                    <TableHead data-voucher-col="free">Free</TableHead>
                     <TableHead data-voucher-col="rate">Rate</TableHead>
                     <TableHead data-voucher-col="disc">Disc%</TableHead>
                     {showsGst ? (
-                      <TableHead data-voucher-col="taxable">Taxable</TableHead>
-                    ) : null}
-                    {showsGst ? (
-                      <TableHead data-voucher-col="gst">
-                        {region === 'local' ? 'GST' : 'IGST'}
+                      <TableHead data-voucher-col="taxable-gst">
+                        Taxable - {region === 'local' ? 'GST' : 'IGST'}
                       </TableHead>
                     ) : null}
                     <TableHead data-voucher-col="total">Total</TableHead>
@@ -1650,6 +1655,54 @@ function VoucherEntryForm({
                             </span>
                           ) : null}
                         </div>
+                      </TableCell>
+                      <TableCell data-voucher-col="batch" data-voucher-grid-cell>
+                        <Input
+                          data-voucher-grid-control
+                          onChange={(event) =>
+                            updateLine(line.key, {
+                              batchNo: event.target.value,
+                            })
+                          }
+                          onFocus={() => {
+                            activeRowIndexRef.current = rowIndex
+                          }}
+                          placeholder="—"
+                          value={line.batchNo ?? ''}
+                          variant="grid"
+                        />
+                      </TableCell>
+                      <TableCell data-voucher-col="mfg" data-voucher-grid-cell>
+                        <Input
+                          data-voucher-grid-control
+                          onChange={(event) =>
+                            updateLine(line.key, {
+                              manufactureDate: event.target.value,
+                            })
+                          }
+                          onFocus={() => {
+                            activeRowIndexRef.current = rowIndex
+                          }}
+                          type="date"
+                          value={line.manufactureDate ?? ''}
+                          variant="grid"
+                        />
+                      </TableCell>
+                      <TableCell data-voucher-col="exp" data-voucher-grid-cell>
+                        <Input
+                          data-voucher-grid-control
+                          onChange={(event) =>
+                            updateLine(line.key, {
+                              expiryDate: event.target.value,
+                            })
+                          }
+                          onFocus={() => {
+                            activeRowIndexRef.current = rowIndex
+                          }}
+                          type="date"
+                          value={line.expiryDate ?? ''}
+                          variant="grid"
+                        />
                       </TableCell>
                       <TableCell data-voucher-col="qty" data-voucher-grid-cell>
                         <Input
@@ -1696,6 +1749,24 @@ function VoucherEntryForm({
                           </span>
                         )}
                       </TableCell>
+                      <TableCell data-voucher-col="free" data-voucher-grid-cell>
+                        <Input
+                          className="tabular-nums"
+                          data-voucher-grid-control
+                          inputMode="decimal"
+                          onChange={(event) =>
+                            updateLine(line.key, {
+                              freeQuantity: event.target.value,
+                            })
+                          }
+                          onFocus={() => {
+                            activeRowIndexRef.current = rowIndex
+                          }}
+                          placeholder="0"
+                          value={line.freeQuantity ?? ''}
+                          variant="grid"
+                        />
+                      </TableCell>
                       <TableCell data-voucher-col="rate" data-voucher-grid-cell>
                         <Input
                           className="tabular-nums"
@@ -1741,17 +1812,14 @@ function VoucherEntryForm({
                       {showsGst ? (
                         <TableCell
                           className="text-sm tabular-nums"
-                          data-voucher-col="taxable"
+                          data-voucher-col="taxable-gst"
                         >
-                          {formatInr(line.taxableAmount)}
-                        </TableCell>
-                      ) : null}
-                      {showsGst ? (
-                        <TableCell
-                          className="text-sm tabular-nums"
-                          data-voucher-col="gst"
-                        >
-                          {formatInr(lineGstAmount(line, region))}
+                          <div className="flex flex-col items-end leading-tight">
+                            <span>{formatInr(line.taxableAmount)}</span>
+                            <span className="text-[11px] text-muted-foreground">
+                              {formatInr(lineGstAmount(line, region))}
+                            </span>
+                          </div>
                         </TableCell>
                       ) : null}
                       <TableCell

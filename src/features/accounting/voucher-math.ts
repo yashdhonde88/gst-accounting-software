@@ -18,7 +18,11 @@ export type VoucherLineDraft = {
   gstRate: string
   unit: string
   uqc: string
+  batchNo?: string
+  manufactureDate?: string
+  expiryDate?: string
   quantity: string
+  freeQuantity?: string
   rate: string
   discountPercent: string
   godownName: string
