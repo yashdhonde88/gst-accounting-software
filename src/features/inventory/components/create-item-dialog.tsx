@@ -44,8 +44,7 @@ const emptyForm = {
   hsnCode: '',
   gstRate: '5.00',
   baseUnit: 'Meter',
-  altUnit: 'none',
-  conversionFactor: '',
+  batchNo: '',
   purchaseRate: '',
   saleRate: '',
   discountPercent: '',
@@ -69,8 +68,7 @@ function formFromItem(item: ItemRecord): typeof emptyForm {
     hsnCode: item.hsnCode,
     gstRate: item.gstRate,
     baseUnit: item.baseUnit,
-    altUnit: item.alternateUnit || 'none',
-    conversionFactor: item.alternateUnit ? item.conversionFactor : '',
+    batchNo: item.alternateUnit || '',
     purchaseRate: item.purchaseRate,
     saleRate: item.saleRate,
     discountPercent:
@@ -218,9 +216,8 @@ export function CreateItemDialog({
       hsnCode: form.hsnCode.trim(),
       gstRate: form.gstRate,
       baseUnit: form.baseUnit,
-      alternateUnit: form.altUnit === 'none' ? '' : form.altUnit,
-      conversionFactor:
-        form.altUnit === 'none' ? '1' : form.conversionFactor || '1',
+      alternateUnit: form.batchNo.trim(),
+      conversionFactor: '1',
       mrp: form.mrp || '0.00',
       reorderLevel: form.reorderLevel || '0',
       manufactureDate: form.manufactureDate.trim(),
@@ -455,6 +452,17 @@ export function CreateItemDialog({
               </span>
             </p>
           ) : null}
+          <div className="flex flex-col gap-1.5">
+            <Label className="text-sm" htmlFor="item-batch-no">
+              Batch No
+            </Label>
+            <Input
+              id="item-batch-no"
+              onChange={(event) => updateForm('batchNo', event.target.value)}
+              placeholder="Optional"
+              value={form.batchNo}
+            />
+          </div>
           <div className="flex flex-col gap-1.5">
             <Label className="text-sm" htmlFor="item-mfg-date">
               Manufacture date
