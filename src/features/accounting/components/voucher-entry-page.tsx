@@ -42,6 +42,7 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableFooter,
   TableHead,
   TableHeader,
   TableRow,
@@ -1090,6 +1091,39 @@ function VoucherEntryForm({
         lrNumber,
       )
     : countFilled(transportMode, vehicleNo)
+  const activeLineTotals = React.useMemo(() => {
+    const active = computedLines.filter((line) => Boolean(line.itemId))
+    let qty = 0
+    let free = 0
+    let total = 0
+    const units = new Set<string>()
+    for (const line of active) {
+      const q = Number(line.quantity)
+      if (Number.isFinite(q)) qty += q
+      const f = Number(line.freeQuantity ?? 0)
+      if (Number.isFinite(f)) free += f
+      const amount = Number(
+        billIsReverseCharge ? line.taxableAmount : line.lineTotal,
+      )
+      if (Number.isFinite(amount)) total += amount
+      if (line.unit) units.add(line.unit)
+    }
+    const formatQty = (value: number) =>
+      Number.isInteger(value) ? String(value) : Number(value.toFixed(3)).toString()
+    const unitSummary =
+      active.length === 0
+        ? '—'
+        : units.size === 1
+          ? `${formatQty(qty + free)} ${[...units][0]}`
+          : `${units.size} units`
+    return {
+      qty: formatQty(qty),
+      free: formatQty(free),
+      unitSummary,
+      total: formatInr(total),
+    }
+  }, [billIsReverseCharge, computedLines])
+
   const chargesFilledCount = countFilled(
     narration,
     freight !== '0.00' ? freight : '',
@@ -1847,6 +1881,39 @@ function VoucherEntryForm({
                     </TableRow>
                   ))}
                 </TableBody>
+                <TableFooter>
+                  <TableRow className="font-medium">
+                    <TableCell colSpan={4}>Total</TableCell>
+                    <TableCell
+                      className="text-center tabular-nums"
+                      data-voucher-col="qty"
+                    >
+                      {activeLineTotals.qty}
+                    </TableCell>
+                    <TableCell
+                      className="text-xs text-muted-foreground"
+                      data-voucher-col="unit"
+                    >
+                      {activeLineTotals.unitSummary}
+                    </TableCell>
+                    <TableCell
+                      className="text-center tabular-nums"
+                      data-voucher-col="free"
+                    >
+                      {activeLineTotals.free}
+                    </TableCell>
+                    <TableCell data-voucher-col="rate" />
+                    <TableCell data-voucher-col="disc" />
+                    {showsGst ? <TableCell data-voucher-col="taxable-gst" /> : null}
+                    <TableCell
+                      className="font-semibold tabular-nums"
+                      data-voucher-col="total"
+                    >
+                      {activeLineTotals.total}
+                    </TableCell>
+                    <TableCell data-voucher-col="actions" />
+                  </TableRow>
+                </TableFooter>
               </Table>
             </div>
           </section>
