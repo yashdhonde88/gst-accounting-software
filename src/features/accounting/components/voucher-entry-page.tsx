@@ -1918,7 +1918,7 @@ function VoucherEntryForm({
             </div>
           </section>
 
-          <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start">
+          <section className="flex flex-col gap-4">
             <Collapsible
               className="group/collapsible min-w-0"
               defaultOpen={false}
@@ -1975,75 +1975,6 @@ function VoucherEntryForm({
                 </section>
               </CollapsibleContent>
             </Collapsible>
-
-            <div className="flex flex-col gap-2 text-sm sm:ml-auto sm:max-w-sm sm:w-full">
-              <div className="flex flex-col gap-0.5">
-                <h2 className="text-sm font-medium">
-                  {showsGst ? 'GST summary' : 'Bill summary'}
-                </h2>
-                {showsGst ? (
-                  <p className="text-xs text-muted-foreground">
-                    {region === 'local' ? 'CGST + SGST' : 'IGST'}
-                  </p>
-                ) : null}
-              </div>
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-muted-foreground">
-                    {showsGst ? 'Taxable' : 'Subtotal'}
-                  </span>
-                  <span className="font-medium tabular-nums">
-                    {formatInr(totals.taxableAmount)}
-                  </span>
-                </div>
-                {!showsGst ? null : region === 'local' ? (
-                  <>
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-muted-foreground">
-                        {billIsReverseCharge ? 'CGST (reverse charge)' : 'CGST'}
-                      </span>
-                      <span className="tabular-nums">
-                        {formatInr(totals.cgstAmount)}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-muted-foreground">
-                        {billIsReverseCharge ? 'SGST (reverse charge)' : 'SGST'}
-                      </span>
-                      <span className="tabular-nums">
-                        {formatInr(totals.sgstAmount)}
-                      </span>
-                    </div>
-                  </>
-                ) : (
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-muted-foreground">
-                      {billIsReverseCharge ? 'IGST (reverse charge)' : 'IGST'}
-                    </span>
-                    <span className="tabular-nums">
-                      {formatInr(totals.igstAmount)}
-                    </span>
-                  </div>
-                )}
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-muted-foreground">Sundry</span>
-                  <span className="tabular-nums">
-                    {formatInr(totals.sundryTotal)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-3 border-t pt-3 text-base">
-                  <span className="font-medium">Grand total</span>
-                  <span
-                    className={cn(
-                      'font-semibold tabular-nums',
-                      isSales ? 'text-money-in' : 'text-money-out',
-                    )}
-                  >
-                    {formatInr(totals.grandTotal)}
-                  </span>
-                </div>
-              </div>
-            </div>
           </section>
         </div>
 
