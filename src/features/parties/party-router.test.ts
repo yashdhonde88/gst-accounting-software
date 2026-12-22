@@ -158,7 +158,27 @@ describe('expense and bank party types', () => {
       gstin: null,
     })
 
+    const incomeParty = await caller.parties.create({
+      ...newParty,
+      name: 'Consulting Income',
+      partyType: 'income',
+      receivableAccountId: null,
+      payableAccountId: null,
+      gstin: null,
+    })
+
+    const bankLoanParty = await caller.parties.create({
+      ...newParty,
+      name: 'SBI Term Loan',
+      partyType: 'bank_loan',
+      receivableAccountId: null,
+      payableAccountId: null,
+      gstin: null,
+    })
+
     expect(expenseParty.partyType).toBe('expense')
     expect(bankParty.partyType).toBe('bank')
+    expect(incomeParty.partyType).toBe('income')
+    expect(bankLoanParty.partyType).toBe('bank_loan')
   })
 })

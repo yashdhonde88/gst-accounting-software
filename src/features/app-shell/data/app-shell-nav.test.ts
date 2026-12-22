@@ -103,7 +103,7 @@ describe('Masters submenus', () => {
       (entry) => isAppNavSubGroup(entry) && entry.label === 'Inventory',
     )
     const account = masters.items.find(
-      (entry) => isAppNavSubGroup(entry) && entry.label === 'Account',
+      (entry) => !isAppNavSubGroup(entry) && entry.label === 'Account',
     )
 
     expect(inventory && isAppNavSubGroup(inventory)).toBe(true)
@@ -115,16 +115,10 @@ describe('Masters submenus', () => {
       ])
     }
 
-    expect(account && isAppNavSubGroup(account)).toBe(true)
-    if (account && isAppNavSubGroup(account)) {
-      expect(account.items.map((item) => item.label)).toEqual([
-        'Customer',
-        'Supplier',
-        'Expenses',
-        'Bank account / Current account',
-        'Main account / Loan account',
-      ])
-    }
+    expect(account).toMatchObject({
+      label: 'Account',
+      path: '/app/masters/parties',
+    })
   })
 
   test('matches search-scoped master items accurately for active highlights', () => {

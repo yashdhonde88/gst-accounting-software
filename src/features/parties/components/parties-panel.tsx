@@ -43,13 +43,17 @@ function partyTypeBadge(partyType: PartyType) {
   const label =
     partyType === 'customer'
       ? 'Client'
-      : partyType === 'supplier'
-        ? 'Supplier'
+      : partyType === 'income'
+        ? 'Income'
         : partyType === 'expense'
           ? 'Expenses'
           : partyType === 'bank'
-            ? 'Bank account'
-            : 'Both'
+            ? 'Bank a/c'
+            : partyType === 'bank_loan'
+              ? 'Bank A/C loan'
+              : partyType === 'supplier'
+                ? 'Supplier'
+                : 'Both'
   return <Badge variant={partyTypeBadgeIntent(partyType)}>{label}</Badge>
 }
 
@@ -138,16 +142,32 @@ export function PartiesPanel({
 
   const pageTitle =
     filter === 'customer'
-      ? 'Customers'
-      : filter === 'supplier'
-        ? 'Suppliers'
-        : 'Customers & suppliers'
+      ? 'Clients'
+      : filter === 'income'
+        ? 'Income'
+        : filter === 'expense'
+          ? 'Expenses'
+          : filter === 'bank'
+            ? 'Bank a/c'
+            : filter === 'bank_loan'
+              ? 'Bank A/C loan'
+              : filter === 'supplier'
+                ? 'Suppliers'
+                : 'Account'
   const newPartyLabel =
     filter === 'customer'
-      ? 'New customer'
-      : filter === 'supplier'
-        ? 'New supplier'
-        : 'New party'
+      ? 'New client'
+      : filter === 'income'
+        ? 'New income'
+        : filter === 'expense'
+          ? 'New expense'
+          : filter === 'bank'
+            ? 'New bank a/c'
+            : filter === 'bank_loan'
+              ? 'New bank A/C loan'
+              : filter === 'supplier'
+                ? 'New supplier'
+                : 'New account'
 
   return (
     <WorkspacePage
@@ -173,10 +193,10 @@ export function PartiesPanel({
           <div className="flex flex-col gap-1">
             <CardTitle className="flex items-center gap-2 text-base">
               <UsersIcon className="size-4 text-muted-foreground" />
-              Customer & supplier list
+              Account list
             </CardTitle>
             <CardDescription>
-              {filtered.length} contacts · State drives CGST/SGST vs IGST
+              {filtered.length} accounts · State drives CGST/SGST vs IGST
             </CardDescription>
           </div>
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -189,10 +209,10 @@ export function PartiesPanel({
               <ScrollableTabsList>
                 <TabsTrigger value="all">All</TabsTrigger>
                 <TabsTrigger value="customer">Clients</TabsTrigger>
-                <TabsTrigger value="supplier">Suppliers</TabsTrigger>
+                <TabsTrigger value="income">Income</TabsTrigger>
                 <TabsTrigger value="expense">Expenses</TabsTrigger>
-                <TabsTrigger value="bank">Bank account</TabsTrigger>
-                <TabsTrigger value="both">Both</TabsTrigger>
+                <TabsTrigger value="bank">Bank a/c</TabsTrigger>
+                <TabsTrigger value="bank_loan">Bank A/C loan</TabsTrigger>
               </ScrollableTabsList>
             </Tabs>
             <SearchInput
@@ -235,7 +255,7 @@ export function PartiesPanel({
                     className="py-10 text-center text-muted-foreground"
                     colSpan={10}
                   >
-                    No customers or suppliers yet.
+                    No accounts yet.
                   </TableCell>
                 </TableRow>
               ) : (

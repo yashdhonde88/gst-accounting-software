@@ -5,7 +5,16 @@ import { PartiesPanel } from '#/features/parties/components/parties-panel.tsx'
 
 const searchSchema = z.object({
   type: z
-    .enum(['all', 'customer', 'supplier', 'both', 'expense', 'bank'])
+    .enum([
+      'all',
+      'customer',
+      'supplier',
+      'both',
+      'expense',
+      'bank',
+      'income',
+      'bank_loan',
+    ])
     .optional()
     .catch(undefined),
 })
