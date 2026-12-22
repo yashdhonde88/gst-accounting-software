@@ -97,6 +97,9 @@ export function CreatePartyDialog({
   const [creditLimit, setCreditLimit] = React.useState('')
   const [paymentTermsDays, setPaymentTermsDays] = React.useState('30')
   const [priceListId, setPriceListId] = React.useState('')
+  const [bankName, setBankName] = React.useState('')
+  const [ifscCode, setIfscCode] = React.useState('')
+  const [branchName, setBranchName] = React.useState('')
   const [openingAmount, setOpeningAmount] = React.useState('')
   const [openingSide, setOpeningSide] =
     React.useState<OpeningBalanceSide>('receivable')
@@ -157,6 +160,9 @@ export function CreatePartyDialog({
     setCreditLimit(entry.creditLimit ?? '')
     setPaymentTermsDays(String(entry.paymentTermsDays))
     setPriceListId(entry.priceListId ?? '')
+    setBankName(entry.addressLine1 ?? '')
+    setIfscCode(entry.addressLine2 ?? '')
+    setBranchName(entry.city ?? '')
     setFormError(null)
     setFieldError(null)
   }
@@ -166,7 +172,9 @@ export function CreatePartyDialog({
     setOpeningAmount(openingRecord ? openingRecord.amount : '')
     setOpeningSide(
       openingRecord?.side ??
-        (party?.partyType === 'supplier' ? 'payable' : 'receivable'),
+        (party?.partyType === 'supplier' || party?.partyType === 'bank_loan'
+          ? 'payable'
+          : 'receivable'),
     )
   }, [
     open,
@@ -185,6 +193,17 @@ export function CreatePartyDialog({
     }
   }, [open, party, defaultPartyType])
 
+  React.useEffect(() => {
+    if (!open || openingRecord) return
+    if (partyType === 'bank') {
+      setOpeningSide('receivable')
+    } else if (partyType === 'bank_loan' || partyType === 'supplier') {
+      setOpeningSide('payable')
+    } else if (partyType === 'customer') {
+      setOpeningSide('receivable')
+    }
+  }, [open, openingRecord, partyType])
+
   function resetForm() {
     setName('')
     setPartyType(defaultPartyType)
@@ -202,8 +221,15 @@ export function CreatePartyDialog({
     setCreditLimit('')
     setPaymentTermsDays('30')
     setPriceListId('')
+    setBankName('')
+    setIfscCode('')
+    setBranchName('')
     setOpeningAmount('')
-    setOpeningSide('receivable')
+    setOpeningSide(
+      defaultPartyType === 'bank_loan' || defaultPartyType === 'supplier'
+        ? 'payable'
+        : 'receivable',
+    )
     setFormError(null)
     setFieldError(null)
   }
@@ -255,10 +281,15 @@ export function CreatePartyDialog({
       return failForm(setFormError, 'State must be a valid 2-digit state code.')
     }
 
+    const isSimpleAccount = partyType === 'income' || partyType === 'expense'
+    const isBankAccount = partyType === 'bank' || partyType === 'bank_loan'
+
     const gstinMessage =
-      gstin.trim().toUpperCase() === (party?.gstin ?? '')
+      isSimpleAccount || isBankAccount
         ? null
-        : gstinError(gstin)
+        : gstin.trim().toUpperCase() === (party?.gstin ?? '')
+          ? null
+          : gstinError(gstin)
     if (gstinMessage) {
       return failField('party-gstin', gstinMessage)
     }
@@ -317,22 +348,46 @@ export function CreatePartyDialog({
       )
     }
 
-    const openingTrimmed = openingAmount.trim()
+    const openingTrimmed = isSimpleAccount ? '' : openingAmount.trim()
     if (openingTrimmed && !/^\d+(\.\d{1,2})?$/.test(openingTrimmed)) {
       return failField('party-opening', 'Opening balance must be a valid amount.')
     }
 
-    const contactPayload = {
-      pan: pan.trim(),
-      addressLine1: addressLine1.trim(),
-      addressLine2: addressLine2.trim(),
-      city: city.trim(),
-      pincode: pincode.trim(),
-      contactPhone: contactPhone.trim(),
-      contactEmail: contactEmail.trim(),
-      billingAddress: '',
-      shippingAddress: shipSameAsBilling ? '' : shippingAddress.trim(),
-    }
+    const contactPayload = isSimpleAccount
+      ? {
+          pan: '',
+          addressLine1: '',
+          addressLine2: '',
+          city: '',
+          pincode: '',
+          contactPhone: '',
+          contactEmail: '',
+          billingAddress: '',
+          shippingAddress: '',
+        }
+      : isBankAccount
+        ? {
+            pan: '',
+            addressLine1: bankName.trim(),
+            addressLine2: ifscCode.trim().toUpperCase(),
+            city: branchName.trim(),
+            pincode: '',
+            contactPhone: '',
+            contactEmail: '',
+            billingAddress: '',
+            shippingAddress: '',
+          }
+        : {
+            pan: pan.trim(),
+            addressLine1: addressLine1.trim(),
+            addressLine2: addressLine2.trim(),
+            city: city.trim(),
+            pincode: pincode.trim(),
+            contactPhone: contactPhone.trim(),
+            contactEmail: contactEmail.trim(),
+            billingAddress: '',
+            shippingAddress: shipSameAsBilling ? '' : shippingAddress.trim(),
+          }
 
     // Saves the opening balance only when it changed, since it posts to the
     // books.
@@ -362,11 +417,23 @@ export function CreatePartyDialog({
           companyId,
           name: name.trim(),
           partyType,
-          gstin: gstin.trim() ? gstin.trim().toUpperCase() : null,
+          gstin:
+            isSimpleAccount || isBankAccount
+              ? null
+              : gstin.trim()
+                ? gstin.trim().toUpperCase()
+                : null,
           stateCode,
-          creditLimit: creditLimit.trim() || null,
-          paymentTermsDays: Number(paymentTermsDays) || 0,
-          priceListId: priceListId || null,
+          creditLimit:
+            isSimpleAccount || isBankAccount
+              ? null
+              : creditLimit.trim() || null,
+          paymentTermsDays:
+            isSimpleAccount || isBankAccount
+              ? 0
+              : Number(paymentTermsDays) || 0,
+          priceListId:
+            isSimpleAccount || isBankAccount ? null : priceListId || null,
           ...contactPayload,
         })
         await saveOpeningBalance(updated.id)
@@ -384,14 +451,29 @@ export function CreatePartyDialog({
         companyId,
         name: name.trim(),
         partyType,
-        gstin: gstin.trim() ? gstin.trim().toUpperCase() : null,
+        gstin:
+          isSimpleAccount || isBankAccount
+            ? null
+            : gstin.trim()
+              ? gstin.trim().toUpperCase()
+              : null,
         stateCode,
-        creditLimit: creditLimit.trim() || null,
-        paymentTermsDays: Number(paymentTermsDays) || 0,
+        creditLimit:
+          isSimpleAccount || isBankAccount
+            ? null
+            : creditLimit.trim() || null,
+        paymentTermsDays:
+          isSimpleAccount || isBankAccount ? 0 : Number(paymentTermsDays) || 0,
         receivableAccountId:
-          partyType === 'supplier' ? null : receivableAccountId,
-        payableAccountId: partyType === 'customer' ? null : payableAccountId,
-        priceListId: priceListId || null,
+          partyType === 'customer' || partyType === 'both'
+            ? receivableAccountId
+            : null,
+        payableAccountId:
+          partyType === 'supplier' || partyType === 'both'
+            ? payableAccountId
+            : null,
+        priceListId:
+          isSimpleAccount || isBankAccount ? null : priceListId || null,
         ...contactPayload,
       })
       await queryClient.invalidateQueries({
@@ -419,13 +501,41 @@ export function CreatePartyDialog({
     updateParty.isPending ||
     setOpeningBalance.isPending
 
+  const isSimpleAccount = partyType === 'income' || partyType === 'expense'
+  const isBankAccount = partyType === 'bank' || partyType === 'bank_loan'
+
+  const dialogTitle =
+    partyType === 'income'
+      ? isEdit
+        ? 'Edit income'
+        : 'New income'
+      : partyType === 'expense'
+        ? isEdit
+          ? 'Edit expense'
+          : 'New expense'
+        : partyType === 'bank'
+          ? isEdit
+            ? 'Edit bank a/c'
+            : 'New bank a/c'
+          : partyType === 'bank_loan'
+            ? isEdit
+              ? 'Edit bank A/C loan'
+              : 'New bank A/C loan'
+            : isEdit
+              ? 'Edit party'
+              : 'New party'
+
+  const dialogDescription = isSimpleAccount
+    ? 'Enter the account name. Type is selected automatically.'
+    : isBankAccount
+      ? 'Enter bank details and opening balance.'
+      : 'Billing address, GST/PAN, and contact details print on tax invoices.'
+
   const dialog = (
     <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
       <DialogHeader>
-        <DialogTitle>{isEdit ? 'Edit party' : 'New party'}</DialogTitle>
-        <DialogDescription>
-          Billing address, GST/PAN, and contact details print on tax invoices.
-        </DialogDescription>
+        <DialogTitle>{dialogTitle}</DialogTitle>
+        <DialogDescription>{dialogDescription}</DialogDescription>
       </DialogHeader>
       <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -469,228 +579,312 @@ export function CreatePartyDialog({
               </Select>
             </div>
           ) : null}
-          <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium">State / POS</span>
-            <Select onValueChange={setStateCode} value={stateCode}>
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent position="popper">
-                <SelectGroup>
-                  {(partyType === 'customer'
-                    ? supplyStates
-                    : indianStates
-                  ).map((state) => (
-                    <SelectItem key={state.code} value={state.code}>
-                      {state.name} ({state.code})
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label className="text-sm" htmlFor="party-gstin">
-              GSTIN
-            </Label>
-            <Input
-              {...invalidProps('party-gstin')}
-              id="party-gstin"
-              onChange={(event) => setGstin(event.target.value)}
-              placeholder="Optional · unregistered if blank"
-              value={gstin}
-            />
-            {errorUnder('party-gstin')}
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label className="text-sm" htmlFor="party-pan">
-              PAN
-            </Label>
-            <Input
-              id="party-pan"
-              onChange={(event) => setPan(event.target.value)}
-              placeholder="ABCDE1234F"
-              value={pan}
-            />
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-3">
-          <p className="text-sm font-medium">Billing address</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5 sm:col-span-2">
-              <Label className="text-sm" htmlFor="party-addr1">
-                Address line 1
-              </Label>
-              <Input
-                {...invalidProps('party-addr1')}
-                id="party-addr1"
-                onChange={(event) => setAddressLine1(event.target.value)}
-                placeholder="Shop / building / street"
-                value={addressLine1}
-              />
-              {errorUnder('party-addr1')}
-            </div>
-            <div className="flex flex-col gap-1.5 sm:col-span-2">
-              <Label className="text-sm" htmlFor="party-addr2">
-                Address line 2
-              </Label>
-              <Input
-                id="party-addr2"
-                onChange={(event) => setAddressLine2(event.target.value)}
-                placeholder="Area, landmark"
-                value={addressLine2}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label className="text-sm" htmlFor="party-city">
-                {isExportSupply(stateCode) ? 'City and country' : 'City'}
-              </Label>
-              <Input
-                {...invalidProps('party-city')}
-                id="party-city"
-                onChange={(event) => setCity(event.target.value)}
-                value={city}
-              />
-              {errorUnder('party-city')}
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label className="text-sm" htmlFor="party-pincode">
-                PIN code
-              </Label>
-              <Input
-                {...invalidProps('party-pincode')}
-                id="party-pincode"
-                onChange={(event) => setPincode(event.target.value)}
-                value={pincode}
-              />
-              {errorUnder('party-pincode')}
-            </div>
-          </div>
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="flex flex-col gap-1.5">
-            <Label className="text-sm" htmlFor="party-phone">
-              Phone
-            </Label>
-            <Input
-              id="party-phone"
-              onChange={(event) => setContactPhone(event.target.value)}
-              value={contactPhone}
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label className="text-sm" htmlFor="party-email">
-              Email
-            </Label>
-            <Input
-              id="party-email"
-              onChange={(event) => setContactEmail(event.target.value)}
-              type="email"
-              value={contactEmail}
-            />
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center gap-2">
-            <Checkbox
-              checked={shipSameAsBilling}
-              id="party-ship-same"
-              onCheckedChange={(checked) =>
-                setShipSameAsBilling(checked === true)
-              }
-            />
-            <Label htmlFor="party-ship-same">Ship-to same as billing</Label>
-          </div>
-          {!shipSameAsBilling ? (
-            <div className="flex flex-col gap-1.5">
-              <Label className="text-sm" htmlFor="party-ship">
-                Shipping address
-              </Label>
-              <Textarea
-                id="party-ship"
-                onChange={(event) => setShippingAddress(event.target.value)}
-                placeholder="Full ship-to address if different"
-                rows={3}
-                value={shippingAddress}
-              />
-            </div>
+          {!isSimpleAccount && !isBankAccount ? (
+            <>
+              <div className="flex flex-col gap-1.5">
+                <span className="text-sm font-medium">State / POS</span>
+                <Select onValueChange={setStateCode} value={stateCode}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent position="popper">
+                    <SelectGroup>
+                      {(partyType === 'customer'
+                        ? supplyStates
+                        : indianStates
+                      ).map((state) => (
+                        <SelectItem key={state.code} value={state.code}>
+                          {state.name} ({state.code})
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-sm" htmlFor="party-gstin">
+                  GSTIN
+                </Label>
+                <Input
+                  {...invalidProps('party-gstin')}
+                  id="party-gstin"
+                  onChange={(event) => setGstin(event.target.value)}
+                  placeholder="Optional · unregistered if blank"
+                  value={gstin}
+                />
+                {errorUnder('party-gstin')}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-sm" htmlFor="party-pan">
+                  PAN
+                </Label>
+                <Input
+                  id="party-pan"
+                  onChange={(event) => setPan(event.target.value)}
+                  placeholder="ABCDE1234F"
+                  value={pan}
+                />
+              </div>
+            </>
           ) : null}
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium">Payment terms</span>
-            <Select
-              onValueChange={setPaymentTermsDays}
-              value={paymentTermsDays}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent position="popper">
-                <SelectGroup>
-                  {paymentTermsOptions.map((term) => (
-                    <SelectItem key={term.days} value={String(term.days)}>
-                      {term.label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label className="text-sm" htmlFor="party-credit">
-              Credit limit
-            </Label>
-            <Input
-              id="party-credit"
-              onChange={(event) => setCreditLimit(event.target.value)}
-              placeholder="e.g. 100000.00"
-              value={creditLimit}
-            />
-          </div>
-        </div>
+        {isBankAccount ? (
+          <>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5 sm:col-span-2">
+                <Label className="text-sm" htmlFor="party-bank-name">
+                  Bank name
+                </Label>
+                <Input
+                  id="party-bank-name"
+                  onChange={(event) => setBankName(event.target.value)}
+                  placeholder="e.g. HDFC Bank, State Bank of India"
+                  value={bankName}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-sm" htmlFor="party-ifsc">
+                  IFSC code
+                </Label>
+                <Input
+                  id="party-ifsc"
+                  onChange={(event) => setIfscCode(event.target.value)}
+                  placeholder="e.g. HDFC0001234"
+                  value={ifscCode}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-sm" htmlFor="party-branch">
+                  Branch
+                </Label>
+                <Input
+                  id="party-branch"
+                  onChange={(event) => setBranchName(event.target.value)}
+                  placeholder="Branch name"
+                  value={branchName}
+                />
+              </div>
+            </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="flex flex-col gap-1.5">
-            <Label className="text-sm" htmlFor="party-opening">
-              Opening balance
-            </Label>
-            <Input
-              disabled={openingLocked}
-              {...invalidProps('party-opening')}
-              id="party-opening"
-              inputMode="decimal"
-              onChange={(event) => setOpeningAmount(event.target.value)}
-              placeholder="0.00"
-              value={openingAmount}
-            />
-            {errorUnder('party-opening')}
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium">Balance type</span>
-            <Select
-              disabled={openingLocked}
-              onValueChange={(value) =>
-                setOpeningSide(value as OpeningBalanceSide)
-              }
-              value={openingSide}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent position="popper">
-                <SelectGroup>
-                  <SelectItem value="receivable">To receive (Dr)</SelectItem>
-                  <SelectItem value="payable">To pay (Cr)</SelectItem>
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-sm" htmlFor="party-opening">
+                  Opening balance
+                </Label>
+                <Input
+                  disabled={openingLocked}
+                  {...invalidProps('party-opening')}
+                  id="party-opening"
+                  inputMode="decimal"
+                  onChange={(event) => setOpeningAmount(event.target.value)}
+                  placeholder="0.00"
+                  value={openingAmount}
+                />
+                {errorUnder('party-opening')}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <span className="text-sm font-medium">Balance type</span>
+                <Select disabled value={openingSide}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent position="popper">
+                    <SelectGroup>
+                      <SelectItem value="receivable">
+                        To receive (Dr)
+                      </SelectItem>
+                      <SelectItem value="payable">To pay (Cr)</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </>
+        ) : null}
+
+        {!isSimpleAccount && !isBankAccount ? (
+          <>
+            <div className="flex flex-col gap-3">
+              <p className="text-sm font-medium">Billing address</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="flex flex-col gap-1.5 sm:col-span-2">
+                  <Label className="text-sm" htmlFor="party-addr1">
+                    Address line 1
+                  </Label>
+                  <Input
+                    {...invalidProps('party-addr1')}
+                    id="party-addr1"
+                    onChange={(event) => setAddressLine1(event.target.value)}
+                    placeholder="Shop / building / street"
+                    value={addressLine1}
+                  />
+                  {errorUnder('party-addr1')}
+                </div>
+                <div className="flex flex-col gap-1.5 sm:col-span-2">
+                  <Label className="text-sm" htmlFor="party-addr2">
+                    Address line 2
+                  </Label>
+                  <Input
+                    id="party-addr2"
+                    onChange={(event) => setAddressLine2(event.target.value)}
+                    placeholder="Area, landmark"
+                    value={addressLine2}
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-sm" htmlFor="party-city">
+                    {isExportSupply(stateCode) ? 'City and country' : 'City'}
+                  </Label>
+                  <Input
+                    {...invalidProps('party-city')}
+                    id="party-city"
+                    onChange={(event) => setCity(event.target.value)}
+                    value={city}
+                  />
+                  {errorUnder('party-city')}
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-sm" htmlFor="party-pincode">
+                    PIN code
+                  </Label>
+                  <Input
+                    {...invalidProps('party-pincode')}
+                    id="party-pincode"
+                    onChange={(event) => setPincode(event.target.value)}
+                    value={pincode}
+                  />
+                  {errorUnder('party-pincode')}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-sm" htmlFor="party-phone">
+                  Phone
+                </Label>
+                <Input
+                  id="party-phone"
+                  onChange={(event) => setContactPhone(event.target.value)}
+                  value={contactPhone}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-sm" htmlFor="party-email">
+                  Email
+                </Label>
+                <Input
+                  id="party-email"
+                  onChange={(event) => setContactEmail(event.target.value)}
+                  type="email"
+                  value={contactEmail}
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  checked={shipSameAsBilling}
+                  id="party-ship-same"
+                  onCheckedChange={(checked) =>
+                    setShipSameAsBilling(checked === true)
+                  }
+                />
+                <Label htmlFor="party-ship-same">Ship-to same as billing</Label>
+              </div>
+              {!shipSameAsBilling ? (
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-sm" htmlFor="party-ship">
+                    Shipping address
+                  </Label>
+                  <Textarea
+                    id="party-ship"
+                    onChange={(event) => setShippingAddress(event.target.value)}
+                    placeholder="Full ship-to address if different"
+                    rows={3}
+                    value={shippingAddress}
+                  />
+                </div>
+              ) : null}
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <span className="text-sm font-medium">Payment terms</span>
+                <Select
+                  onValueChange={setPaymentTermsDays}
+                  value={paymentTermsDays}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent position="popper">
+                    <SelectGroup>
+                      {paymentTermsOptions.map((term) => (
+                        <SelectItem key={term.days} value={String(term.days)}>
+                          {term.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-sm" htmlFor="party-credit">
+                  Credit limit
+                </Label>
+                <Input
+                  id="party-credit"
+                  onChange={(event) => setCreditLimit(event.target.value)}
+                  placeholder="e.g. 100000.00"
+                  value={creditLimit}
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-sm" htmlFor="party-opening">
+                  Opening balance
+                </Label>
+                <Input
+                  disabled={openingLocked}
+                  {...invalidProps('party-opening')}
+                  id="party-opening"
+                  inputMode="decimal"
+                  onChange={(event) => setOpeningAmount(event.target.value)}
+                  placeholder="0.00"
+                  value={openingAmount}
+                />
+                {errorUnder('party-opening')}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <span className="text-sm font-medium">Balance type</span>
+                <Select
+                  disabled={openingLocked}
+                  onValueChange={(value) =>
+                    setOpeningSide(value as OpeningBalanceSide)
+                  }
+                  value={openingSide}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent position="popper">
+                    <SelectGroup>
+                      <SelectItem value="receivable">
+                        To receive (Dr)
+                      </SelectItem>
+                      <SelectItem value="payable">To pay (Cr)</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </>
+        ) : null}
 
         {(partyType === 'customer' || partyType === 'both') &&
         (priceListsQuery.data ?? []).length > 0 ? (
