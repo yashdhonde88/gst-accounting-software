@@ -6,9 +6,25 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { PlusIcon, PrinterIcon, WalletIcon } from 'lucide-react'
+import {
+  PencilIcon,
+  PlusIcon,
+  PrinterIcon,
+  Trash2Icon,
+  WalletIcon,
+} from 'lucide-react'
 import { toast } from 'sonner'
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '#/components/ui/alert-dialog.tsx'
 import { Badge } from '#/components/ui/badge.tsx'
 import { Button } from '#/components/ui/button.tsx'
 import {
@@ -115,6 +131,12 @@ function decodeLedgerNarration(
   }
 }
 
+const REVERSAL_MARKER_PATTERN = /^\[Reversal:([^\]]+)\]/
+
+function reversalMarker(entryId: string) {
+  return `[Reversal:${entryId}]`
+}
+
 const today = () => new Date().toISOString().slice(0, 10)
 
 type AccountRegisterRow = {
@@ -124,9 +146,13 @@ type AccountRegisterRow = {
   name: string
   kind: PaymentVoucherKind
   typeLabel: string
+  resolvedType: ResolvedAccountEntryType
   amount: string
   narration: string
   voucherId?: string
+  ledgerEntryId?: string
+  cashBankAccountId?: string
+  counterAccountId?: string
   createdAtMs: number
 }
 
@@ -144,6 +170,10 @@ export function AccountsPage() {
     React.useState<AccountEntryTypeChoice>('auto')
   const [amount, setAmount] = React.useState('')
   const [narration, setNarration] = React.useState('')
+  const [editingRow, setEditingRow] =
+    React.useState<AccountRegisterRow | null>(null)
+  const [deleteTarget, setDeleteTarget] =
+    React.useState<AccountRegisterRow | null>(null)
 
   const vouchersQuery = useQuery(
     trpc.payments.list.queryOptions(
@@ -180,7 +210,8 @@ export function AccountsPage() {
     ),
   )
 
-  const postVoucher = useMutation(trpc.payments.postVoucher.mutationOptions())
+  const postVoucher = useMutation(trpc.payments.post.mutationOptions())
+  const cancelVoucher = useMutation(trpc.payments.cancel.mutationOptions())
   const postLedger = useMutation(
     trpc.accounting.postLedgerEntry.mutationOptions(),
   )
@@ -213,6 +244,12 @@ export function AccountsPage() {
         name: partyById.get(voucher.partyId)?.name ?? voucher.voucherNumber,
         kind: voucher.kind,
         typeLabel: TYPE_LABELS[voucher.mode],
+        resolvedType:
+          voucher.mode === 'cash'
+            ? 'cash'
+            : voucher.mode === 'upi'
+              ? 'upi'
+              : 'bank',
         amount: voucher.amount,
         narration: voucher.narration,
         voucherId: voucher.id,
@@ -221,19 +258,40 @@ export function AccountsPage() {
     )
 
     const seenLedgerIds = new Set<string>(voucherLedgerIds)
+    const reversedLedgerIds = new Set<string>()
     const ledgerSources: Array<{
       rows: NonNullable<typeof cashLedgerQuery.data>['rows']
       fallbackType: ResolvedAccountEntryType
+      cashBankAccountId?: string
     }> = [
-      { rows: cashLedgerQuery.data?.rows ?? [], fallbackType: 'cash' },
-      { rows: bankLedgerQuery.data?.rows ?? [], fallbackType: 'bank' },
+      {
+        rows: cashLedgerQuery.data?.rows ?? [],
+        fallbackType: 'cash',
+        cashBankAccountId: ledgerBySystemKey.cash,
+      },
+      {
+        rows: bankLedgerQuery.data?.rows ?? [],
+        fallbackType: 'bank',
+        cashBankAccountId: ledgerBySystemKey.bank,
+      },
     ]
+
+    for (const source of ledgerSources) {
+      for (const row of source.rows) {
+        const reversalMatch = REVERSAL_MARKER_PATTERN.exec(row.narration)
+        if (reversalMatch) {
+          reversedLedgerIds.add(reversalMatch[1])
+        }
+      }
+    }
 
     for (const source of ledgerSources) {
       for (const row of source.rows) {
         if (
           (row.voucherType !== 'receipt' && row.voucherType !== 'payment') ||
-          seenLedgerIds.has(row.entryId)
+          seenLedgerIds.has(row.entryId) ||
+          reversedLedgerIds.has(row.entryId) ||
+          REVERSAL_MARKER_PATTERN.test(row.narration)
         ) {
           continue
         }
@@ -247,8 +305,17 @@ export function AccountsPage() {
           name: parsed.name,
           kind: row.voucherType,
           typeLabel: parsed.typeLabel,
+          resolvedType:
+            parsed.typeLabel === 'UPI'
+              ? 'upi'
+              : parsed.typeLabel === 'Bank'
+                ? 'bank'
+                : 'cash',
           amount: rowAmount,
           narration: parsed.narration,
+          ledgerEntryId: row.entryId,
+          cashBankAccountId: source.cashBankAccountId,
+          counterAccountId: row.counterAccounts[0]?.id,
           createdAtMs: new Date(row.entryDate).getTime(),
         })
       }
@@ -267,11 +334,113 @@ export function AccountsPage() {
     vouchersQuery.data,
     cashLedgerQuery.data,
     bankLedgerQuery.data,
+    ledgerBySystemKey.cash,
+    ledgerBySystemKey.bank,
     partyById,
   ])
 
   const nextSlNo = rows.length + 1
+  const displayedSlNo = editingRow ? editingRow.slNo : nextSlNo
   const resolvedType = resolveAutoAccountEntryType(name, narration, typeChoice)
+
+  function resetForm() {
+    setEditingRow(null)
+    setEntryDate(today())
+    setName('')
+    setMode('receipt')
+    setTypeChoice('auto')
+    setAmount('')
+    setNarration('')
+  }
+
+  function startEdit(row: AccountRegisterRow) {
+    setEditingRow(row)
+    setEntryDate(row.date)
+    setName(row.name)
+    setMode(row.kind)
+    setTypeChoice(row.resolvedType)
+    setAmount(row.amount)
+    setNarration(row.narration)
+  }
+
+  async function reverseExistingEntry(row: AccountRegisterRow) {
+    if (!companyId) return
+    if (row.voucherId) {
+      await cancelVoucher.mutateAsync({ companyId, id: row.voucherId })
+      return
+    }
+    if (!row.ledgerEntryId || !row.cashBankAccountId) {
+      throw new Error('Cannot reverse this ledger entry.')
+    }
+    const fallbackCounter =
+      row.kind === 'payment'
+        ? (ledgerBySystemKey.expenses ?? ledgerBySystemKey.sales)
+        : (ledgerBySystemKey.sales ?? ledgerBySystemKey.expenses)
+    const counterAccountId = row.counterAccountId ?? fallbackCounter
+    if (!counterAccountId) {
+      throw new Error('Counter ledger is missing.')
+    }
+    const lines =
+      row.kind === 'receipt'
+        ? [
+            {
+              ledgerAccountId: row.cashBankAccountId,
+              debit: '0.00',
+              credit: row.amount,
+            },
+            {
+              ledgerAccountId: counterAccountId,
+              debit: row.amount,
+              credit: '0.00',
+            },
+          ]
+        : [
+            {
+              ledgerAccountId: counterAccountId,
+              debit: '0.00',
+              credit: row.amount,
+            },
+            {
+              ledgerAccountId: row.cashBankAccountId,
+              debit: row.amount,
+              credit: '0.00',
+            },
+          ]
+    await postLedger.mutateAsync({
+      companyId,
+      entryDate: row.date,
+      narration: `${reversalMarker(row.ledgerEntryId)} ${row.name}`,
+      voucherType: row.kind,
+      lines,
+    })
+  }
+
+  async function invalidateEntries() {
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: trpc.payments.list.pathKey(),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: trpc.accounting.accountLedger.pathKey(),
+      }),
+    ])
+  }
+
+  async function handleDelete(row: AccountRegisterRow) {
+    if (!requireWorkspace(companyId, isReady)) return
+    try {
+      await reverseExistingEntry(row)
+      if (editingRow?.key === row.key) {
+        resetForm()
+      }
+      await invalidateEntries()
+      toast.success(`Entry #${row.slNo} deleted`)
+    } catch (error) {
+      toastActionError(error, 'Failed to delete entry')
+    } finally {
+      setDeleteTarget(null)
+    }
+  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -306,6 +475,10 @@ export function AccountsPage() {
           matchedParty.payableAccountId))
 
     try {
+      if (editingRow) {
+        await reverseExistingEntry(editingRow)
+      }
+
       if (canPostPartyVoucher) {
         const voucherMode: PaymentVoucherMode = resolvedType
         await postVoucher.mutateAsync({
@@ -370,41 +543,46 @@ export function AccountsPage() {
         })
       }
 
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: trpc.payments.list.pathKey(),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: trpc.accounting.accountLedger.pathKey(),
-        }),
-      ])
-      setName('')
-      setAmount('')
-      setNarration('')
-      setTypeChoice('auto')
+      await invalidateEntries()
+      const savedSlNo = displayedSlNo
+      const wasEditing = Boolean(editingRow)
+      resetForm()
       toast.success(
-        `Entry #${nextSlNo} (${mode === 'receipt' ? 'Receive' : 'Payment'}) saved`,
+        wasEditing
+          ? `Entry #${savedSlNo} updated`
+          : `Entry #${savedSlNo} (${mode === 'receipt' ? 'Receive' : 'Payment'}) saved`,
       )
     } catch (error) {
       toastActionError(error, 'Failed to save entry')
     }
   }
 
-  const isSaving = postVoucher.isPending || postLedger.isPending
+  const isSaving =
+    postVoucher.isPending || postLedger.isPending || cancelVoucher.isPending
 
   return (
     <WorkspacePage
+      actions={
+        <Button
+          onClick={() => window.print()}
+          type="button"
+          variant="outline"
+        >
+          <PrinterIcon data-icon="inline-start" />
+          Print
+        </Button>
+      }
       description="Record receive and payment entries in one place."
       title="Accounts"
     >
-      <Card>
+      <Card className="print:hidden">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <WalletIcon className="size-4 text-muted-foreground" />
-            New entry
+            {editingRow ? `Edit entry #${editingRow.slNo}` : 'New entry'}
           </CardTitle>
           <CardDescription>
-            Entry #{nextSlNo} · Auto-detects Cash, Bank, or UPI
+            Entry #{displayedSlNo} · Auto-detects Cash, Bank, or UPI
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -418,7 +596,7 @@ export function AccountsPage() {
                 className="font-mono tabular-nums"
                 id="acc-sl"
                 readOnly
-                value={String(nextSlNo)}
+                value={String(displayedSlNo)}
               />
             </div>
 
@@ -524,10 +702,24 @@ export function AccountsPage() {
               />
             </div>
 
-            <div className="flex justify-end sm:col-span-2 lg:col-span-4">
+            <div className="flex justify-end gap-2 sm:col-span-2 lg:col-span-4">
+              {editingRow ? (
+                <Button
+                  disabled={isSaving}
+                  onClick={resetForm}
+                  type="button"
+                  variant="outline"
+                >
+                  Cancel
+                </Button>
+              ) : null}
               <Button disabled={isSaving} type="submit">
                 <PlusIcon data-icon="inline-start" />
-                {isSaving ? 'Saving…' : 'Save entry'}
+                {isSaving
+                  ? 'Saving…'
+                  : editingRow
+                    ? 'Update entry'
+                    : 'Save entry'}
               </Button>
             </div>
           </form>
@@ -552,7 +744,9 @@ export function AccountsPage() {
                 <TableHead>Type</TableHead>
                 <TableHead className="text-right">Amount</TableHead>
                 <TableHead>Narration</TableHead>
-                <TableHead />
+                <TableHead className="text-right print:hidden">
+                  Actions
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -596,18 +790,52 @@ export function AccountsPage() {
                     <TableCell className="text-muted-foreground">
                       {row.narration || '—'}
                     </TableCell>
-                    <TableCell className="text-right">
-                      {row.voucherId ? (
-                        <Button asChild size="icon-xs" variant="ghost">
-                          <Link
-                            aria-label={`Print entry ${row.slNo}`}
-                            params={{ voucherId: row.voucherId }}
-                            to="/app/payments/$voucherId/print"
-                          >
-                            <PrinterIcon className="size-3.5" />
-                          </Link>
+                    <TableCell className="text-right print:hidden">
+                      <div className="inline-flex items-center justify-end gap-1">
+                        <Button
+                          aria-label={`Edit entry ${row.slNo}`}
+                          onClick={() => startEdit(row)}
+                          size="xs"
+                          type="button"
+                          variant="ghost"
+                        >
+                          <PencilIcon data-icon="inline-start" />
+                          Edit
                         </Button>
-                      ) : null}
+                        <Button
+                          aria-label={`Delete entry ${row.slNo}`}
+                          onClick={() => setDeleteTarget(row)}
+                          size="xs"
+                          type="button"
+                          variant="ghost"
+                        >
+                          <Trash2Icon data-icon="inline-start" />
+                          Delete
+                        </Button>
+                        {row.voucherId ? (
+                          <Button asChild size="xs" variant="ghost">
+                            <Link
+                              aria-label={`Print entry ${row.slNo}`}
+                              params={{ voucherId: row.voucherId }}
+                              to="/app/payments/$voucherId/print"
+                            >
+                              <PrinterIcon data-icon="inline-start" />
+                              Print
+                            </Link>
+                          </Button>
+                        ) : (
+                          <Button
+                            aria-label={`Print entry ${row.slNo}`}
+                            onClick={() => window.print()}
+                            size="xs"
+                            type="button"
+                            variant="ghost"
+                          >
+                            <PrinterIcon data-icon="inline-start" />
+                            Print
+                          </Button>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))
@@ -616,6 +844,37 @@ export function AccountsPage() {
           </Table>
         </CardContent>
       </Card>
+
+      <AlertDialog
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+        open={deleteTarget !== null}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Delete entry #{deleteTarget?.slNo}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This reverses the accounting entry for {deleteTarget?.name} (
+              {deleteTarget ? formatInr(deleteTarget.amount) : ''}).
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep entry</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (deleteTarget) {
+                  void handleDelete(deleteTarget)
+                }
+              }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </WorkspacePage>
   )
 }
