@@ -685,16 +685,20 @@ export function CreatePartyDialog({
               </div>
               <div className="flex flex-col gap-1.5">
                 <span className="text-sm font-medium">Balance type</span>
-                <Select disabled value={openingSide}>
+                <Select
+                  disabled={openingLocked}
+                  onValueChange={(value) =>
+                    setOpeningSide(value as OpeningBalanceSide)
+                  }
+                  value={openingSide}
+                >
                   <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent position="popper">
                     <SelectGroup>
-                      <SelectItem value="receivable">
-                        To receive (Dr)
-                      </SelectItem>
-                      <SelectItem value="payable">To pay (Cr)</SelectItem>
+                      <SelectItem value="receivable">Debit (Dr)</SelectItem>
+                      <SelectItem value="payable">Credit (Cr)</SelectItem>
                     </SelectGroup>
                   </SelectContent>
                 </Select>
