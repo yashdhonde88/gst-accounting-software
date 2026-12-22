@@ -12,6 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '#/components/ui/dialog.tsx'
+import { Checkbox } from '#/components/ui/checkbox.tsx'
 import { Input } from '#/components/ui/input.tsx'
 import { Label } from '#/components/ui/label.tsx'
 import {
@@ -28,7 +29,6 @@ import {
   gstRateOptions,
   itemGroups,
   unitOptions,
-  uqcForUnit,
 } from '#/features/app-shell/data/india-masters.ts'
 import { getFormErrorMessage } from '#/features/app-shell/form-error.ts'
 import { failForm } from '#/lib/form-validation.ts'
@@ -44,7 +44,6 @@ const emptyForm = {
   hsnCode: '',
   gstRate: '5.00',
   baseUnit: 'Meter',
-  uqc: 'MTR',
   altUnit: 'none',
   conversionFactor: '',
   purchaseRate: '',
@@ -56,7 +55,7 @@ const emptyForm = {
   expiryDate: '',
   reorderLevel: '',
   openingQuantity: '',
-  openingGodown: '',
+  openingGodowns: [] as Array<string>,
   tracksInventory: 'yes',
 }
 
@@ -70,7 +69,6 @@ function formFromItem(item: ItemRecord): typeof emptyForm {
     hsnCode: item.hsnCode,
     gstRate: item.gstRate,
     baseUnit: item.baseUnit,
-    uqc: uqcForUnit(item.baseUnit),
     altUnit: item.alternateUnit || 'none',
     conversionFactor: item.alternateUnit ? item.conversionFactor : '',
     purchaseRate: item.purchaseRate,
@@ -117,7 +115,12 @@ export function CreateItemDialog({
   const setOpen = controlledOnOpenChange ?? setInternalOpen
 
   const [form, setForm] = React.useState(() =>
-    item ? formFromItem(item) : emptyForm,
+    item
+      ? formFromItem(item)
+      : {
+          ...emptyForm,
+          openingGodowns: godownNames[0] ? [godownNames[0]] : [],
+        },
   )
   const [formError, setFormError] = React.useState<string | null>(null)
 
@@ -128,18 +131,28 @@ export function CreateItemDialog({
   const isSaving = createItem.isPending || updateItem.isPending
 
   function updateForm(field: string, value: string) {
-    setForm((current) => {
-      const next = { ...current, [field]: value }
-      if (field === 'baseUnit') next.uqc = uqcForUnit(value)
-      return next
-    })
+    setForm((current) => ({ ...current, [field]: value }))
+  }
+
+  function toggleOpeningGodown(godownName: string, checked: boolean) {
+    setForm((current) => ({
+      ...current,
+      openingGodowns: checked
+        ? current.openingGodowns.includes(godownName)
+          ? current.openingGodowns
+          : [...current.openingGodowns, godownName]
+        : current.openingGodowns.filter((entry) => entry !== godownName),
+    }))
   }
 
   function resetForm() {
     setForm(
       item
         ? formFromItem(item)
-        : { ...emptyForm, openingGodown: godownNames[0] ?? '' },
+        : {
+            ...emptyForm,
+            openingGodowns: godownNames[0] ? [godownNames[0]] : [],
+          },
     )
     setFormError(null)
   }
@@ -378,47 +391,6 @@ export function CreateItemDialog({
             </Select>
           </div>
           <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium">UQC (GST return)</span>
-            <Input readOnly value={form.uqc} />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium">Alternate unit</span>
-            <Select
-              onValueChange={(value) => updateForm('altUnit', value)}
-              value={form.altUnit}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectItem value="none">None</SelectItem>
-                  {unitOptions
-                    .filter((unit) => unit.label !== form.baseUnit)
-                    .map((unit) => (
-                      <SelectItem key={unit.label} value={unit.label}>
-                        {unit.label}
-                      </SelectItem>
-                    ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label className="text-sm" htmlFor="item-conv">
-              Conversion (1 alt = ? main)
-            </Label>
-            <Input
-              disabled={form.altUnit === 'none'}
-              id="item-conv"
-              onChange={(event) =>
-                updateForm('conversionFactor', event.target.value)
-              }
-              placeholder="e.g. 50"
-              value={form.conversionFactor}
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
             <Label className="text-sm" htmlFor="item-pur">
               Purchase rate
             </Label>
@@ -565,26 +537,45 @@ export function CreateItemDialog({
                   value={form.openingQuantity}
                 />
               </div>
-              <div className="flex flex-col gap-1.5">
-                <span className="text-sm font-medium">Opening godown</span>
-                <Select
-                  disabled={form.tracksInventory !== 'yes'}
-                  onValueChange={(value) => updateForm('openingGodown', value)}
-                  value={form.openingGodown}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {godownNames.map((godown) => (
-                        <SelectItem key={godown} value={godown}>
-                          {godown}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
+              <div className="flex flex-col gap-1.5 sm:col-span-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-medium">Opening godown</span>
+                  {form.openingGodowns.length > 0 ? (
+                    <span className="text-xs text-muted-foreground">
+                      {form.openingGodowns.length} selected
+                    </span>
+                  ) : null}
+                </div>
+                {godownNames.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    No godowns configured.
+                  </p>
+                ) : (
+                  <div className="grid gap-2 rounded-md border border-border p-3 sm:grid-cols-2">
+                    {godownNames.map((godown, index) => {
+                      const checkboxId = `item-opening-godown-${index}`
+                      const checked = form.openingGodowns.includes(godown)
+                      return (
+                        <div className="flex items-center gap-2" key={godown}>
+                          <Checkbox
+                            checked={checked}
+                            disabled={form.tracksInventory !== 'yes'}
+                            id={checkboxId}
+                            onCheckedChange={(nextChecked) =>
+                              toggleOpeningGodown(godown, nextChecked === true)
+                            }
+                          />
+                          <Label
+                            className="cursor-pointer text-sm font-normal"
+                            htmlFor={checkboxId}
+                          >
+                            {godown}
+                          </Label>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
               </div>
             </>
           )}
