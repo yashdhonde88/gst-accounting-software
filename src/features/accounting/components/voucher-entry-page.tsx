@@ -1077,13 +1077,15 @@ function VoucherEntryForm({
 
   const saving = postSales.isPending || postPurchase.isPending
 
-  const transportFilledCount = countFilled(
-    poReference,
-    challanRef,
-    transportMode,
-    vehicleNo,
-    lrNumber,
-  )
+  const transportFilledCount = isSales
+    ? countFilled(
+        poReference,
+        challanRef,
+        transportMode,
+        vehicleNo,
+        lrNumber,
+      )
+    : countFilled(transportMode, vehicleNo)
   const chargesFilledCount = countFilled(
     narration,
     freight !== '0.00' ? freight : '',
@@ -1221,10 +1223,38 @@ function VoucherEntryForm({
                 </div>
               </div>
             ) : (
-              <div className="grid gap-4 lg:grid-cols-[minmax(0,16rem)_1fr] lg:items-start">
-                <div className="flex min-w-0 flex-col gap-1.5 self-start">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[12rem_14rem_minmax(0,1fr)] lg:items-start">
+                <div className="flex flex-col gap-1.5">
+                  <Label
+                    className="text-xs font-normal text-muted-foreground"
+                    htmlFor="vch-date"
+                  >
+                    Date
+                  </Label>
+                  <DatePicker
+                    id="vch-date"
+                    onChange={setVoucherDate}
+                    required
+                    value={voucherDate}
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label
+                    className="text-xs font-normal text-muted-foreground"
+                    htmlFor="sup-bill"
+                  >
+                    Supplier bill no.
+                  </Label>
+                  <Input
+                    id="sup-bill"
+                    onChange={(event) => setSupplierBillNo(event.target.value)}
+                    required
+                    value={supplierBillNo}
+                  />
+                </div>
+                <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2 lg:col-span-1">
                   <span className="text-xs text-muted-foreground">
-                    Supplier
+                    Supplier name
                   </span>
                   <MasterLookup
                     createAction={{
@@ -1266,48 +1296,6 @@ function VoucherEntryForm({
                       {showsGst ? <SupplyRegionBadge region={region} /> : null}
                     </div>
                   ) : null}
-                </div>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div className="flex flex-col gap-1.5">
-                    <Label
-                      className="text-xs font-normal text-muted-foreground"
-                      htmlFor="vch-date"
-                    >
-                      Date
-                    </Label>
-                    <DatePicker
-                      id="vch-date"
-                      onChange={setVoucherDate}
-                      required
-                      value={voucherDate}
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-xs text-muted-foreground">
-                      Voucher no.
-                    </span>
-                    <Badge className="w-fit font-mono" variant="outline">
-                      {voucherNoPreview === 'Auto'
-                        ? `${series} · auto`
-                        : voucherNoPreview}
-                    </Badge>
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <Label
-                      className="text-xs font-normal text-muted-foreground"
-                      htmlFor="sup-bill"
-                    >
-                      Supplier bill no.
-                    </Label>
-                    <Input
-                      id="sup-bill"
-                      onChange={(event) =>
-                        setSupplierBillNo(event.target.value)
-                      }
-                      required
-                      value={supplierBillNo}
-                    />
-                  </div>
                 </div>
               </div>
             )}
@@ -1476,158 +1464,6 @@ function VoucherEntryForm({
             </Collapsible>
           ) : null}
 
-          {!isSales ? (
-            <Collapsible className="group/collapsible" defaultOpen={false}>
-              <CollapsibleTrigger asChild>
-                <CollapsibleSectionTrigger
-                  filledCount={billIsReverseCharge ? 1 : undefined}
-                  title="Bill options"
-                />
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <section className="grid gap-3 pt-2 sm:grid-cols-2 lg:grid-cols-3">
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-xs text-muted-foreground">
-                      Series
-                    </span>
-                    <Select onValueChange={setSeries} value={series}>
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {seriesOptions.map((entry) => (
-                            <SelectItem key={entry} value={entry}>
-                              {entry}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-xs text-muted-foreground">
-                      Place of supply
-                    </span>
-                    <Select
-                      onValueChange={setPlaceOfSupply}
-                      value={placeOfSupply}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {indianStates.map((state) => (
-                            <SelectItem key={state.code} value={state.code}>
-                              {state.name} ({state.code})
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-xs text-muted-foreground">
-                      Tax type
-                    </span>
-                    <Select
-                      onValueChange={(value) => {
-                        setReverseCharge(value === 'reverse_charge')
-                        setTaxMode(
-                          value === 'reverse_charge'
-                            ? 'exclusive'
-                            : (value as TaxMode),
-                        )
-                      }}
-                      value={reverseCharge ? 'reverse_charge' : taxMode}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectItem value="exclusive">Exclusive</SelectItem>
-                          <SelectItem value="inclusive">Inclusive</SelectItem>
-                          <SelectItem value="reverse_charge">
-                            Reverse charge
-                          </SelectItem>
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-xs text-muted-foreground">
-                      Godown
-                    </span>
-                    <Select
-                      onValueChange={handleHeaderGodownChange}
-                      value={godown}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {godownNames.map((entry) => (
-                            <SelectItem key={entry} value={entry}>
-                              {entry}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  {party?.priceListId ? (
-                    <div className="flex flex-col gap-1 sm:col-span-2">
-                      <span className="text-xs text-muted-foreground">
-                        Price list
-                      </span>
-                      <p className="rounded-md bg-muted/40 px-2.5 py-2 text-xs text-muted-foreground">
-                        Party price list — its rates fill in when you pick an
-                        item
-                      </p>
-                    </div>
-                  ) : null}
-                  <div className="flex flex-col gap-1.5">
-                    <Label
-                      className="text-xs font-normal text-muted-foreground"
-                      htmlFor="due-date"
-                    >
-                      Due date
-                    </Label>
-                    <DatePicker
-                      id="due-date"
-                      onChange={setDueDate}
-                      value={dueDate}
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1.5 sm:col-span-2">
-                    <Label
-                      className="text-xs font-normal text-muted-foreground"
-                      htmlFor="bill-attachment"
-                    >
-                      Bill attachment
-                    </Label>
-                    <Input
-                      accept="image/*,.pdf"
-                      id="bill-attachment"
-                      onChange={(event) =>
-                        setAttachmentFile(event.target.files?.[0] ?? null)
-                      }
-                      type="file"
-                    />
-                    {attachmentFile ? (
-                      <p className="break-all text-xs text-muted-foreground">
-                        {attachmentFile.name}
-                      </p>
-                    ) : null}
-                  </div>
-                </section>
-              </CollapsibleContent>
-            </Collapsible>
-          ) : null}
-
           <Collapsible className="group/collapsible" defaultOpen={false}>
             <CollapsibleTrigger asChild>
               <CollapsibleSectionTrigger
@@ -1637,32 +1473,36 @@ function VoucherEntryForm({
             </CollapsibleTrigger>
             <CollapsibleContent>
               <section className="grid gap-3 pt-2 sm:grid-cols-2 lg:grid-cols-3">
-                <div className="flex flex-col gap-1.5">
-                  <Label
-                    className="text-xs font-normal text-muted-foreground"
-                    htmlFor="po-ref"
-                  >
-                    PO / order ref
-                  </Label>
-                  <Input
-                    id="po-ref"
-                    onChange={(event) => setPoReference(event.target.value)}
-                    value={poReference}
-                  />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label
-                    className="text-xs font-normal text-muted-foreground"
-                    htmlFor="challan-ref"
-                  >
-                    Challan ref
-                  </Label>
-                  <Input
-                    id="challan-ref"
-                    onChange={(event) => setChallanRef(event.target.value)}
-                    value={challanRef}
-                  />
-                </div>
+                {isSales ? (
+                  <>
+                    <div className="flex flex-col gap-1.5">
+                      <Label
+                        className="text-xs font-normal text-muted-foreground"
+                        htmlFor="po-ref"
+                      >
+                        PO / order ref
+                      </Label>
+                      <Input
+                        id="po-ref"
+                        onChange={(event) => setPoReference(event.target.value)}
+                        value={poReference}
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <Label
+                        className="text-xs font-normal text-muted-foreground"
+                        htmlFor="challan-ref"
+                      >
+                        Challan ref
+                      </Label>
+                      <Input
+                        id="challan-ref"
+                        onChange={(event) => setChallanRef(event.target.value)}
+                        value={challanRef}
+                      />
+                    </div>
+                  </>
+                ) : null}
                 <div className="flex flex-col gap-1.5">
                   <Label
                     className="text-xs font-normal text-muted-foreground"
@@ -1690,19 +1530,21 @@ function VoucherEntryForm({
                     value={vehicleNo}
                   />
                 </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label
-                    className="text-xs font-normal text-muted-foreground"
-                    htmlFor="lr-number"
-                  >
-                    LR / AWB
-                  </Label>
-                  <Input
-                    id="lr-number"
-                    onChange={(event) => setLrNumber(event.target.value)}
-                    value={lrNumber}
-                  />
-                </div>
+                {isSales ? (
+                  <div className="flex flex-col gap-1.5">
+                    <Label
+                      className="text-xs font-normal text-muted-foreground"
+                      htmlFor="lr-number"
+                    >
+                      LR / AWB
+                    </Label>
+                    <Input
+                      id="lr-number"
+                      onChange={(event) => setLrNumber(event.target.value)}
+                      value={lrNumber}
+                    />
+                  </div>
+                ) : null}
               </section>
             </CollapsibleContent>
           </Collapsible>
