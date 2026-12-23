@@ -94,7 +94,6 @@ import { CreateItemDialog } from '#/features/inventory/components/create-item-di
 import { findItemByBarcode } from '#/features/inventory/barcode.ts'
 import { CreatePartyDialog } from '#/features/parties/components/create-party-dialog.tsx'
 import {
-  RecentPartyChips,
   SupplyRegionBadge,
   useRecentParties,
 } from '#/features/parties/components/recent-party-chips.tsx'
@@ -303,7 +302,7 @@ function VoucherEntryForm({
   }
   const companyState = resolveStateCode(company?.stateCode)
   const party = parties.find((item) => item.id === partyId)
-  const { recentIds, rememberParty } = useRecentParties(
+  const { rememberParty } = useRecentParties(
     companyId ?? undefined,
     isSales ? 'customer' : 'supplier',
   )
@@ -1217,14 +1216,6 @@ function VoucherEntryForm({
                     title="Customer lookup"
                     value={partyId}
                   />
-                  <RecentPartyChips
-                    createLabel="Add new customer…"
-                    onCreateNew={() => setPartyCreateOpen(true)}
-                    onSelect={selectParty}
-                    parties={parties}
-                    recentIds={recentIds}
-                    selectedId={partyId}
-                  />
                   {party ? (
                     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
                       {party.gstin ? (
@@ -1333,14 +1324,6 @@ function VoucherEntryForm({
                     searchPlaceholder="Search name / GSTIN"
                     title="Supplier lookup"
                     value={partyId}
-                  />
-                  <RecentPartyChips
-                    createLabel="Add new supplier…"
-                    onCreateNew={() => setPartyCreateOpen(true)}
-                    onSelect={selectParty}
-                    parties={parties}
-                    recentIds={recentIds}
-                    selectedId={partyId}
                   />
                   {party ? (
                     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
