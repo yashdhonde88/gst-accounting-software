@@ -1134,10 +1134,38 @@ function VoucherEntryForm({
         <div className="flex flex-col gap-4">
           <section className="flex flex-col gap-4">
             {isSales ? (
-              <div className="grid gap-4 lg:grid-cols-[minmax(0,16rem)_1fr] lg:items-start">
-                <div className="flex min-w-0 flex-col gap-1.5 self-start">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[8rem_12rem_minmax(0,1fr)_10rem] lg:items-start">
+                <div className="flex flex-col gap-1.5">
+                  <Label
+                    className="text-xs font-normal text-muted-foreground"
+                    htmlFor="sales-sl-no"
+                  >
+                    SL no
+                  </Label>
+                  <Input
+                    className="bg-muted/40 font-mono"
+                    id="sales-sl-no"
+                    readOnly
+                    value={voucherNoPreview}
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label
+                    className="text-xs font-normal text-muted-foreground"
+                    htmlFor="vch-date"
+                  >
+                    Date
+                  </Label>
+                  <DatePicker
+                    id="vch-date"
+                    onChange={setVoucherDate}
+                    required
+                    value={voucherDate}
+                  />
+                </div>
+                <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2 lg:col-span-1">
                   <span className="text-xs text-muted-foreground">
-                    Customer
+                    Customer name
                   </span>
                   <MasterLookup
                     createAction={{
@@ -1179,44 +1207,26 @@ function VoucherEntryForm({
                     </div>
                   ) : null}
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="flex flex-col gap-1.5">
-                    <Label
-                      className="text-xs font-normal text-muted-foreground"
-                      htmlFor="vch-date"
-                    >
-                      Date
-                    </Label>
-                    <DatePicker
-                      id="vch-date"
-                      onChange={setVoucherDate}
-                      required
-                      value={voucherDate}
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-xs text-muted-foreground">
-                      Payment
-                    </span>
-                    <Select
-                      onValueChange={(value) => {
-                        const nextMode = value as 'credit' | 'cash'
-                        setPaymentMode(nextMode)
-                        if (nextMode === 'cash') setDueDate('')
-                      }}
-                      value={paymentMode}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectItem value="credit">Credit</SelectItem>
-                          <SelectItem value="cash">Cash</SelectItem>
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </div>
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs text-muted-foreground">Payment</span>
+                  <Select
+                    onValueChange={(value) => {
+                      const nextMode = value as 'credit' | 'cash'
+                      setPaymentMode(nextMode)
+                      if (nextMode === 'cash') setDueDate('')
+                    }}
+                    value={paymentMode}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="credit">Credit</SelectItem>
+                        <SelectItem value="cash">Cash</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
             ) : (
