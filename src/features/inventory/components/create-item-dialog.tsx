@@ -41,6 +41,7 @@ const emptyForm = {
   alias: '',
   barcode: '',
   group: 'Fabrics',
+  itemCategory: 'Raw Material',
   hsnCode: '',
   gstRate: '5.00',
   baseUnit: 'Meter',
@@ -65,6 +66,11 @@ function formFromItem(item: ItemRecord): typeof emptyForm {
     alias: item.alias,
     barcode: item.barcode ?? '',
     group: item.itemGroup,
+    itemCategory:
+      item.conversionFactor === 'Raw Material' ||
+      item.conversionFactor === 'Finished Goods'
+        ? item.conversionFactor
+        : 'Raw Material',
     hsnCode: item.hsnCode,
     gstRate: item.gstRate,
     baseUnit: item.baseUnit,
@@ -217,7 +223,7 @@ export function CreateItemDialog({
       gstRate: form.gstRate,
       baseUnit: form.baseUnit,
       alternateUnit: form.batchNo.trim(),
-      conversionFactor: '1',
+      conversionFactor: form.itemCategory,
       mrp: form.mrp || '0.00',
       reorderLevel: form.reorderLevel || '0',
       manufactureDate: form.manufactureDate.trim(),
@@ -317,7 +323,7 @@ export function CreateItemDialog({
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium">Item group</span>
+            <span className="text-sm font-medium">Item Type</span>
             <Select
               onValueChange={(value) => updateForm('group', value)}
               value={form.group}
@@ -332,6 +338,23 @@ export function CreateItemDialog({
                       {group}
                     </SelectItem>
                   ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium">Item Group</span>
+            <Select
+              onValueChange={(value) => updateForm('itemCategory', value)}
+              value={form.itemCategory}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value="Raw Material">Raw Material</SelectItem>
+                  <SelectItem value="Finished Goods">Finished Goods</SelectItem>
                 </SelectGroup>
               </SelectContent>
             </Select>
