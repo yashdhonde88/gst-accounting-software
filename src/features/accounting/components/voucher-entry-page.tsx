@@ -52,8 +52,6 @@ import { MasterLookup } from '#/features/app-shell/components/master-lookup.tsx'
 import { WorkspacePage } from '#/features/app-shell/components/workspace-page.tsx'
 import { useWorkspace } from '#/features/app-shell/workspace-context.tsx'
 import {
-  indianStates,
-  supplyStates,
   purchaseSeriesOptions,
   salesSeriesOptions,
   stateLabel,
@@ -172,8 +170,6 @@ const CollapsibleSectionTrigger = React.forwardRef<
   )
 })
 
-const NEW_SERIES = '__new__'
-
 export function VoucherEntryPage(props: SalesVoucherProps) {
   // "Create another" links back to this same route, so React would keep the
   // saved voucher in state; a new key mounts a blank form instead.
@@ -234,10 +230,7 @@ function VoucherEntryForm({
 
   const [series, setSeries] = React.useState<string>(seriesOptions[0])
   const [voucherNoPreview, setVoucherNoPreview] = React.useState('Auto')
-  const [customInvoiceNumber, setCustomInvoiceNumber] = React.useState('')
-  const [addingSeries, setAddingSeries] = React.useState(false)
-  const [seriesDraft, setSeriesDraft] = React.useState('')
-  const effectiveSeries = addingSeries ? seriesDraft.trim() : series
+  const effectiveSeries = series
   const [voucherDate, setVoucherDate] = React.useState(
     new Date().toISOString().slice(0, 10),
   )
@@ -333,11 +326,6 @@ function VoucherEntryForm({
     const defaults = partySupplyDefaults(partyStateCode, companyState)
     setRegion(defaults.region)
     setPlaceOfSupply(defaults.placeOfSupply)
-  }
-
-  function handleRegionChange(nextRegion: SupplyRegion) {
-    setRegion(nextRegion)
-    syncPlaceOfSupplyForParty(party?.stateCode ?? '', nextRegion)
   }
 
   function reportSaveError(error: unknown, fallback = 'Save failed') {
@@ -764,17 +752,6 @@ function VoucherEntryForm({
     }
   }
 
-  function handleHeaderGodownChange(nextGodown: string) {
-    setGodown(nextGodown)
-    setLines((current) =>
-      current.map((line) =>
-        !line.itemId || line.godownName === godown
-          ? { ...line, godownName: nextGodown }
-          : line,
-      ),
-    )
-  }
-
   function selectUnit(key: string, unit: string) {
     updateLine(key, {
       unit,
@@ -904,7 +881,6 @@ function VoucherEntryForm({
           placeOfSupply: resolvedPlaceOfSupply,
           financialYearId: activeFinancialYearId ?? undefined,
           series: effectiveSeries,
-          invoiceNumber: customInvoiceNumber.trim() || undefined,
           invoiceDate: voucherDate,
           dueDate: dueDate || voucherDate,
           poReference,
@@ -950,7 +926,6 @@ function VoucherEntryForm({
           })
         }
         setVoucherNoPreview(invoice.invoiceNumber)
-        setCustomInvoiceNumber('')
         await queryClient.invalidateQueries({
           queryKey: trpc.sales.list.pathKey(),
         })
@@ -1204,7 +1179,7 @@ function VoucherEntryForm({
                     </div>
                   ) : null}
                 </div>
-                <div className="grid gap-3 sm:grid-cols-3">
+                <div className="grid gap-3 sm:grid-cols-2">
                   <div className="flex flex-col gap-1.5">
                     <Label
                       className="text-xs font-normal text-muted-foreground"
@@ -1242,21 +1217,6 @@ function VoucherEntryForm({
                       </SelectContent>
                     </Select>
                   </div>
-                  {paymentMode === 'credit' ? (
-                    <div className="flex flex-col gap-1.5">
-                      <Label
-                        className="text-xs font-normal text-muted-foreground"
-                        htmlFor="sales-due-date"
-                      >
-                        Due date
-                      </Label>
-                      <DatePicker
-                        id="sales-due-date"
-                        onChange={setDueDate}
-                        value={dueDate}
-                      />
-                    </div>
-                  ) : null}
                 </div>
               </div>
             ) : (
@@ -1336,169 +1296,6 @@ function VoucherEntryForm({
               </div>
             )}
           </section>
-
-          {isSales ? (
-            <Collapsible className="group/collapsible" defaultOpen={false}>
-              <CollapsibleTrigger asChild>
-                <CollapsibleSectionTrigger title="Tax & billing" />
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <section className="grid gap-3 pt-2 sm:grid-cols-2 lg:grid-cols-3">
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-xs text-muted-foreground">
-                      Series
-                    </span>
-                    <Select
-                      onValueChange={(value) => {
-                        if (value === NEW_SERIES) {
-                          setAddingSeries(true)
-                          return
-                        }
-                        setAddingSeries(false)
-                        setSeries(value)
-                      }}
-                      value={addingSeries ? NEW_SERIES : series}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {salesSeriesChoices.map((entry) => (
-                            <SelectItem key={entry} value={entry}>
-                              {entry}
-                            </SelectItem>
-                          ))}
-                          <SelectItem value={NEW_SERIES}>
-                            New series…
-                          </SelectItem>
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                    {addingSeries ? (
-                      <Input
-                        aria-label="New series prefix"
-                        autoComplete="off"
-                        className="font-mono uppercase"
-                        maxLength={11}
-                        onChange={(event) => setSeriesDraft(event.target.value)}
-                        placeholder="EXP"
-                        value={seriesDraft}
-                      />
-                    ) : null}
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-xs text-muted-foreground">
-                      Supply type
-                    </span>
-                    <Select
-                      onValueChange={(value) =>
-                        handleRegionChange(value as SupplyRegion)
-                      }
-                      value={region}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectItem value="local">
-                            Local (CGST + SGST)
-                          </SelectItem>
-                          <SelectItem value="central">IGST</SelectItem>
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-xs text-muted-foreground">
-                      Place of supply
-                    </span>
-                    <Select
-                      onValueChange={setPlaceOfSupply}
-                      value={placeOfSupply}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {(isExportSupply(party?.stateCode)
-                            ? supplyStates
-                            : indianStates
-                          ).map((state) => (
-                            <SelectItem key={state.code} value={state.code}>
-                              {state.name} ({state.code})
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-xs text-muted-foreground">
-                      Tax type
-                    </span>
-                    <Select
-                      onValueChange={(value) => setTaxMode(value as TaxMode)}
-                      value={taxMode}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectItem value="exclusive">Exclusive</SelectItem>
-                          <SelectItem value="inclusive">Inclusive</SelectItem>
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-xs text-muted-foreground">
-                      Godown
-                    </span>
-                    <Select
-                      onValueChange={handleHeaderGodownChange}
-                      value={godown}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {godownNames.map((entry) => (
-                            <SelectItem key={entry} value={entry}>
-                              {entry}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="flex flex-col justify-end gap-1.5">
-                    <Label
-                      className="text-xs font-normal text-muted-foreground"
-                      htmlFor="invoice-no"
-                    >
-                      Invoice no.
-                    </Label>
-                    <Input
-                      autoComplete="off"
-                      className="font-mono"
-                      id="invoice-no"
-                      maxLength={16}
-                      onChange={(event) =>
-                        setCustomInvoiceNumber(event.target.value)
-                      }
-                      placeholder={`${effectiveSeries || 'Series'} · auto`}
-                      value={customInvoiceNumber}
-                    />
-                  </div>
-                </section>
-              </CollapsibleContent>
-            </Collapsible>
-          ) : null}
 
           <Collapsible className="group/collapsible" defaultOpen={false}>
             <CollapsibleTrigger asChild>
