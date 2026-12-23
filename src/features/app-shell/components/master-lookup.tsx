@@ -19,7 +19,7 @@ export type LookupOption = {
   value: string
   label: string
   keywords?: string
-  description?: string
+  description?: React.ReactNode
 }
 
 type MasterLookupProps = {
@@ -138,7 +138,7 @@ export function MasterLookup({
                 <div className="flex min-w-0 flex-col gap-0.5">
                   <span className="truncate">{option.label}</span>
                   {option.description ? (
-                    <span className="truncate text-[11px] text-muted-foreground">
+                    <span className="text-[11px] leading-snug text-muted-foreground">
                       {option.description}
                     </span>
                   ) : null}
