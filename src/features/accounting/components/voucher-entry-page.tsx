@@ -59,6 +59,7 @@ import {
 } from '#/features/app-shell/data/india-masters.ts'
 import { isExportSupply } from '#/features/gst/export-supply.ts'
 import { formatInr } from '#/lib/format-inr.ts'
+import { currentFinancialYearStart } from '#/lib/gst-period.ts'
 import {
   addScannedItem,
   computeVoucherLine,
@@ -302,6 +303,20 @@ function VoucherEntryForm({
   }
   const companyState = resolveStateCode(company?.stateCode)
   const party = parties.find((item) => item.id === partyId)
+  const fyStart = currentFinancialYearStart()
+  const partyStatementQuery = useQuery(
+    trpc.reports.partyStatement.queryOptions(
+      companyId && isReady && isSales && partyId
+        ? {
+            companyId,
+            partyId,
+            from: fyStart,
+            to: `${Number(fyStart.slice(0, 4)) + 1}-03-31`,
+          }
+        : skipToken,
+    ),
+  )
+  const customerClosingBalance = partyStatementQuery.data?.closingBalance
   const { rememberParty } = useRecentParties(
     companyId ?? undefined,
     isSales ? 'customer' : 'supplier',
@@ -1198,9 +1213,15 @@ function VoucherEntryForm({
                   />
                 </div>
                 <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2 lg:col-span-1">
-                  <span className="text-xs text-muted-foreground">
-                    Customer name
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                    <span>Customer name</span>
+                    {customerClosingBalance ? (
+                      <span className="font-mono font-medium text-foreground">
+                        ({formatInr(customerClosingBalance.amount)}{' '}
+                        {customerClosingBalance.side.toLowerCase()})
+                      </span>
+                    ) : null}
+                  </div>
                   <MasterLookup
                     createAction={{
                       label: 'Add new customer…',
