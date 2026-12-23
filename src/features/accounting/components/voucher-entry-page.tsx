@@ -1269,7 +1269,7 @@ function VoucherEntryForm({
                     </SelectTrigger>
                     <SelectContent>
                       <SelectGroup>
-                        <SelectItem value="tax">Tax Invoice</SelectItem>
+                        <SelectItem value="tax">Text Invoice</SelectItem>
                         <SelectItem value="retail">Retail Invoice</SelectItem>
                       </SelectGroup>
                     </SelectContent>
