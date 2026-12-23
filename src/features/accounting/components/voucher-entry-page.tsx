@@ -248,6 +248,7 @@ function VoucherEntryForm({
   const [paymentMode, setPaymentMode] = React.useState<'credit' | 'cash'>(
     'credit',
   )
+  const [invoiceType, setInvoiceType] = React.useState<'tax' | 'retail'>('tax')
   const [supplierBillNo, setSupplierBillNo] = React.useState('')
   const [dueDate, setDueDate] = React.useState('')
   const [poReference, setPoReference] = React.useState('')
@@ -711,9 +712,34 @@ function VoucherEntryForm({
       manufactureDate: item.manufactureDate ?? '',
       expiryDate: item.expiryDate ?? '',
       freeQuantity: '',
-      rate: listRate ?? (isSales ? item.saleRate : item.purchaseRate),
+      rate:
+        listRate ??
+        (isSales
+          ? invoiceType === 'retail' && Number(item.mrp) > 0
+            ? item.mrp
+            : item.saleRate
+          : item.purchaseRate),
       godownName: godown,
     }
+  }
+
+  function handleInvoiceTypeChange(nextType: 'tax' | 'retail') {
+    setInvoiceType(nextType)
+    setLines((current) =>
+      current.map((line) => {
+        if (!line.itemId) return line
+        const matched = items.find((entry) => entry.id === line.itemId)
+        if (!matched) return line
+        const listRate = activePriceListId
+          ? priceListRates[matched.id]
+          : undefined
+        const nextRate =
+          nextType === 'retail' && Number(matched.mrp) > 0
+            ? matched.mrp
+            : (listRate ?? matched.saleRate)
+        return { ...line, rate: nextRate }
+      }),
+    )
   }
 
   function applyItemToLine(key: string, item: ItemRecord) {
@@ -1143,7 +1169,7 @@ function VoucherEntryForm({
         <div className="flex flex-col gap-4">
           <section className="flex flex-col gap-4">
             {isSales ? (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[8rem_12rem_minmax(0,1fr)_10rem] lg:items-start">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[8rem_11rem_minmax(0,1fr)_9rem_11rem] lg:items-start">
                 <div className="flex flex-col gap-1.5">
                   <Label
                     className="text-xs font-normal text-muted-foreground"
@@ -1233,6 +1259,27 @@ function VoucherEntryForm({
                       <SelectGroup>
                         <SelectItem value="credit">Credit</SelectItem>
                         <SelectItem value="cash">Cash</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs text-muted-foreground">
+                    Invoice type
+                  </span>
+                  <Select
+                    onValueChange={(value) =>
+                      handleInvoiceTypeChange(value as 'tax' | 'retail')
+                    }
+                    value={invoiceType}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="tax">Tax Invoice</SelectItem>
+                        <SelectItem value="retail">Retail Invoice</SelectItem>
                       </SelectGroup>
                     </SelectContent>
                   </Select>
@@ -1460,7 +1507,13 @@ function VoucherEntryForm({
                     <TableHead data-voucher-col="qty">Qty</TableHead>
                     <TableHead data-voucher-col="unit">Unit</TableHead>
                     <TableHead data-voucher-col="free">Free</TableHead>
-                    <TableHead data-voucher-col="rate">Rate</TableHead>
+                    <TableHead data-voucher-col="rate">
+                      {isSales
+                        ? invoiceType === 'retail'
+                          ? 'MRP'
+                          : 'Sale Rate'
+                        : 'Rate'}
+                    </TableHead>
                     <TableHead data-voucher-col="disc">Disc%</TableHead>
                     {showsGst ? (
                       <TableHead data-voucher-col="taxable-gst">
