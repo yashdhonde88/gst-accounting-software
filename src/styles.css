@@ -532,13 +532,23 @@ body {
 }
 
 [data-voucher-grid] th[data-voucher-col='rate'],
-[data-voucher-grid] td[data-voucher-col='rate'] {
-  width: 4.75rem;
+[data-voucher-grid] td[data-voucher-col='rate'],
+[data-voucher-grid] th[data-voucher-col='mrp'],
+[data-voucher-grid] td[data-voucher-col='mrp'] {
+  width: 5.25rem;
 }
 
 [data-voucher-grid] th[data-voucher-col='disc'],
 [data-voucher-grid] td[data-voucher-col='disc'] {
   width: 2.75rem;
+  @apply px-1;
+}
+
+[data-voucher-grid] th[data-voucher-col='text-disc'],
+[data-voucher-grid] td[data-voucher-col='text-disc'],
+[data-voucher-grid] th[data-voucher-col='retail-disc'],
+[data-voucher-grid] td[data-voucher-col='retail-disc'] {
+  width: 5rem;
   @apply px-1;
 }
 
@@ -565,7 +575,9 @@ body {
 
 [data-voucher-grid] td[data-voucher-col='qty'] [data-voucher-grid-control],
 [data-voucher-grid] td[data-voucher-col='free'] [data-voucher-grid-control],
-[data-voucher-grid] td[data-voucher-col='disc'] [data-voucher-grid-control] {
+[data-voucher-grid] td[data-voucher-col='disc'] [data-voucher-grid-control],
+[data-voucher-grid] td[data-voucher-col='text-disc'] [data-voucher-grid-control],
+[data-voucher-grid] td[data-voucher-col='retail-disc'] [data-voucher-grid-control] {
   @apply px-1 text-center;
 }
 

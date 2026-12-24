@@ -211,6 +211,7 @@ function VoucherEntryForm({
   const postSales = useMutation(trpc.sales.postInvoice.mutationOptions())
   const askForProductUpdates = useProductUpdatesPrompt()
   const postPurchase = useMutation(trpc.purchases.postBill.mutationOptions())
+  const updateItem = useMutation(trpc.inventory.updateItem.mutationOptions())
   const markDocumentConverted = useMutation(
     trpc.salesDocuments.markConverted.mutationOptions(),
   )
@@ -733,6 +734,15 @@ function VoucherEntryForm({
             ? item.mrp
             : item.saleRate
           : item.purchaseRate),
+      mrp: item.mrp,
+      textDiscountPercent:
+        item.discountPercent && Number(item.discountPercent) > 0
+          ? item.discountPercent
+          : '',
+      retailDiscountPercent:
+        item.saleRateDiscount && Number(item.saleRateDiscount) > 0
+          ? item.saleRateDiscount
+          : '',
       godownName: godown,
     }
   }
@@ -1063,6 +1073,46 @@ function VoucherEntryForm({
           })
           setAttachmentFile(null)
         }
+        await Promise.all(
+          filledLines.map(async (line) => {
+            const matched = items.find((entry) => entry.id === line.itemId)
+            if (!matched) return
+            const nextMrp = line.mrp?.trim() || matched.mrp || '0.00'
+            const nextTextDisc = line.textDiscountPercent?.trim() || '0'
+            const nextRetailDisc =
+              line.retailDiscountPercent?.trim() || '0.00'
+            const nextBatch = line.batchNo?.trim() ?? matched.alternateUnit
+            const nextMfg =
+              line.manufactureDate?.trim() ?? matched.manufactureDate ?? ''
+            const nextExp =
+              line.expiryDate?.trim() ?? matched.expiryDate ?? ''
+            await updateItem.mutateAsync({
+              companyId,
+              itemId: matched.id,
+              name: matched.name,
+              alias: matched.alias,
+              barcode: matched.barcode ?? '',
+              itemGroup: matched.itemGroup,
+              hsnCode: matched.hsnCode,
+              gstRate: matched.gstRate,
+              baseUnit: matched.baseUnit,
+              alternateUnit: nextBatch,
+              conversionFactor: matched.conversionFactor,
+              mrp: nextMrp,
+              reorderLevel: matched.reorderLevel,
+              manufactureDate: nextMfg,
+              expiryDate: nextExp,
+              discountPercent: nextTextDisc,
+              saleRateDiscount: nextRetailDisc,
+              purchaseRate: line.rate || matched.purchaseRate,
+              saleRate: matched.saleRate,
+              tracksInventory: matched.tracksInventory,
+            })
+          }),
+        )
+        await queryClient.invalidateQueries({
+          queryKey: trpc.inventory.listItems.queryKey({ companyId }),
+        })
         await queryClient.invalidateQueries({
           queryKey: trpc.purchases.list.pathKey(),
         })
@@ -1497,15 +1547,29 @@ function VoucherEntryForm({
                         ? invoiceType === 'retail'
                           ? 'MRP'
                           : 'Sale Rate'
-                        : 'Rate'}
+                        : 'Purchase Rate'}
                     </TableHead>
-                    <TableHead data-voucher-col="disc">Disc%</TableHead>
+                    {isSales ? (
+                      <TableHead data-voucher-col="disc">Disc%</TableHead>
+                    ) : (
+                      <TableHead data-voucher-col="mrp">MRP</TableHead>
+                    )}
                     {showsGst ? (
                       <TableHead data-voucher-col="taxable-gst">
                         Taxable - {region === 'local' ? 'GST' : 'IGST'}
                       </TableHead>
                     ) : null}
                     <TableHead data-voucher-col="total">Total</TableHead>
+                    {!isSales ? (
+                      <>
+                        <TableHead data-voucher-col="text-disc">
+                          Text disc%
+                        </TableHead>
+                        <TableHead data-voucher-col="retail-disc">
+                          Retail disc%
+                        </TableHead>
+                      </>
+                    ) : null}
                     <TableHead data-voucher-col="actions" />
                   </TableRow>
                 </TableHeader>
@@ -1673,30 +1737,49 @@ function VoucherEntryForm({
                           value={line.rate}
                         />
                       </TableCell>
-                      <TableCell data-voucher-col="disc" data-voucher-grid-cell>
-                        <Input
-                          className="tabular-nums"
-                          data-voucher-cell={`${rowIndex}-discountPercent`}
-                          data-voucher-grid-control
-                          variant="grid"
-                          onChange={(event) =>
-                            updateLine(line.key, {
-                              discountPercent: event.target.value,
-                            })
-                          }
-                          onFocus={() => {
-                            activeRowIndexRef.current = rowIndex
-                          }}
-                          onKeyDown={(event) =>
-                            handleGridKeyDown(
-                              event,
-                              rowIndex,
-                              'discountPercent',
-                            )
-                          }
-                          value={line.discountPercent}
-                        />
-                      </TableCell>
+                      {isSales ? (
+                        <TableCell data-voucher-col="disc" data-voucher-grid-cell>
+                          <Input
+                            className="tabular-nums"
+                            data-voucher-cell={`${rowIndex}-discountPercent`}
+                            data-voucher-grid-control
+                            variant="grid"
+                            onChange={(event) =>
+                              updateLine(line.key, {
+                                discountPercent: event.target.value,
+                              })
+                            }
+                            onFocus={() => {
+                              activeRowIndexRef.current = rowIndex
+                            }}
+                            onKeyDown={(event) =>
+                              handleGridKeyDown(
+                                event,
+                                rowIndex,
+                                'discountPercent',
+                              )
+                            }
+                            value={line.discountPercent}
+                          />
+                        </TableCell>
+                      ) : (
+                        <TableCell data-voucher-col="mrp" data-voucher-grid-cell>
+                          <Input
+                            className="tabular-nums"
+                            data-voucher-grid-control
+                            inputMode="decimal"
+                            onChange={(event) =>
+                              updateLine(line.key, { mrp: event.target.value })
+                            }
+                            onFocus={() => {
+                              activeRowIndexRef.current = rowIndex
+                            }}
+                            placeholder="0.00"
+                            value={line.mrp ?? ''}
+                            variant="grid"
+                          />
+                        </TableCell>
+                      )}
                       {showsGst ? (
                         <TableCell
                           className="text-sm tabular-nums"
@@ -1720,6 +1803,52 @@ function VoucherEntryForm({
                             : line.lineTotal,
                         )}
                       </TableCell>
+                      {!isSales ? (
+                        <>
+                          <TableCell
+                            data-voucher-col="text-disc"
+                            data-voucher-grid-cell
+                          >
+                            <Input
+                              className="tabular-nums"
+                              data-voucher-grid-control
+                              inputMode="decimal"
+                              onChange={(event) =>
+                                updateLine(line.key, {
+                                  textDiscountPercent: event.target.value,
+                                })
+                              }
+                              onFocus={() => {
+                                activeRowIndexRef.current = rowIndex
+                              }}
+                              placeholder="0"
+                              value={line.textDiscountPercent ?? ''}
+                              variant="grid"
+                            />
+                          </TableCell>
+                          <TableCell
+                            data-voucher-col="retail-disc"
+                            data-voucher-grid-cell
+                          >
+                            <Input
+                              className="tabular-nums"
+                              data-voucher-grid-control
+                              inputMode="decimal"
+                              onChange={(event) =>
+                                updateLine(line.key, {
+                                  retailDiscountPercent: event.target.value,
+                                })
+                              }
+                              onFocus={() => {
+                                activeRowIndexRef.current = rowIndex
+                              }}
+                              placeholder="0"
+                              value={line.retailDiscountPercent ?? ''}
+                              variant="grid"
+                            />
+                          </TableCell>
+                        </>
+                      ) : null}
                       <TableCell data-voucher-col="actions">
                         <Button
                           className="text-destructive hover:bg-destructive/10 hover:text-destructive"
@@ -1757,7 +1886,11 @@ function VoucherEntryForm({
                       {activeLineTotals.free}
                     </TableCell>
                     <TableCell data-voucher-col="rate" />
-                    <TableCell data-voucher-col="disc" />
+                    {isSales ? (
+                      <TableCell data-voucher-col="disc" />
+                    ) : (
+                      <TableCell data-voucher-col="mrp" />
+                    )}
                     {showsGst ? <TableCell data-voucher-col="taxable-gst" /> : null}
                     <TableCell
                       className="font-semibold tabular-nums"
@@ -1765,6 +1898,12 @@ function VoucherEntryForm({
                     >
                       {activeLineTotals.total}
                     </TableCell>
+                    {!isSales ? (
+                      <>
+                        <TableCell data-voucher-col="text-disc" />
+                        <TableCell data-voucher-col="retail-disc" />
+                      </>
+                    ) : null}
                     <TableCell data-voucher-col="actions" />
                   </TableRow>
                 </TableFooter>

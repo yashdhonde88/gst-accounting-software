@@ -24,7 +24,10 @@ export type VoucherLineDraft = {
   quantity: string
   freeQuantity?: string
   rate: string
+  mrp?: string
   discountPercent: string
+  textDiscountPercent?: string
+  retailDiscountPercent?: string
   godownName: string
 }
 
