@@ -1244,15 +1244,6 @@ function VoucherEntryForm({
     label: entry.name,
     keywords:
       `${entry.hsnCode} ${entry.barcode ?? ''} ${entry.alternateUnit}`.trim(),
-    description: [
-      `Batch: ${entry.alternateUnit || '—'}`,
-      `MFG: ${entry.manufactureDate || '—'}`,
-      `EXP: ${entry.expiryDate || '—'}`,
-      `Purchase: ${formatInr(entry.purchaseRate)}`,
-      `Sale: ${formatInr(entry.saleRate)}`,
-      `MRP: ${formatInr(entry.mrp)}`,
-      `HSN ${entry.hsnCode} · ${entry.gstRate}% · ${entry.baseUnit}`,
-    ].join(' · '),
   }))
 
   const saving = postSales.isPending || postPurchase.isPending
