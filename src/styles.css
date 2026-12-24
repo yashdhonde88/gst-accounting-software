@@ -481,8 +481,8 @@ body {
 [data-voucher-grid] table {
   border-collapse: collapse;
   table-layout: fixed;
-  /* Keeps the item column usable; narrow screens scroll the grid instead. */
-  min-width: 54rem;
+  /* Keeps every column readable; narrower screens scroll horizontally. */
+  min-width: 84rem;
 }
 
 [data-voucher-grid] [data-slot='table-head'] {
@@ -495,8 +495,8 @@ body {
 
 [data-voucher-grid] th[data-voucher-col='item'],
 [data-voucher-grid] td[data-voucher-col='item'] {
-  width: auto;
-  min-width: 11rem;
+  width: 13rem;
+  min-width: 13rem;
 }
 
 [data-voucher-grid] th[data-voucher-col='batch'],
@@ -532,10 +532,13 @@ body {
 }
 
 [data-voucher-grid] th[data-voucher-col='rate'],
-[data-voucher-grid] td[data-voucher-col='rate'],
+[data-voucher-grid] td[data-voucher-col='rate'] {
+  width: 6.75rem;
+}
+
 [data-voucher-grid] th[data-voucher-col='mrp'],
 [data-voucher-grid] td[data-voucher-col='mrp'] {
-  width: 5.25rem;
+  width: 5.5rem;
 }
 
 [data-voucher-grid] th[data-voucher-col='disc'],
