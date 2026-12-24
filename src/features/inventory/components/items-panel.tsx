@@ -1,7 +1,25 @@
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
-import { BarcodeIcon, PackageIcon, PencilIcon, PlusIcon } from 'lucide-react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  BarcodeIcon,
+  PackageIcon,
+  PencilIcon,
+  PlusIcon,
+  Trash2Icon,
+} from 'lucide-react'
+import { toast } from 'sonner'
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '#/components/ui/alert-dialog.tsx'
 import { Badge } from '#/components/ui/badge.tsx'
 import { itemTrackingBadgeIntent } from '#/lib/badge-intent.ts'
 import { Button } from '#/components/ui/button.tsx'
@@ -22,18 +40,48 @@ import {
   TableRow,
 } from '#/components/ui/table.tsx'
 import { WorkspacePage } from '#/features/app-shell/components/workspace-page.tsx'
+import { toastActionError } from '#/features/app-shell/form-error.ts'
 import { useWorkspace } from '#/features/app-shell/workspace-context.tsx'
+import { useTRPC } from '#/integrations/trpc/react.ts'
 import { formatInr } from '#/lib/format-inr.ts'
 import { CreateItemDialog } from '#/features/inventory/components/create-item-dialog.tsx'
 import { useItemsList } from '#/features/masters/use-master-data.ts'
 import type { ItemRecord } from '#/features/inventory/item-service.ts'
 
 export function ItemsPanel() {
-  const { error: workspaceError } = useWorkspace()
+  const trpc = useTRPC()
+  const queryClient = useQueryClient()
+  const { companyId, error: workspaceError } = useWorkspace()
   const [query, setQuery] = React.useState('')
   const [editingItem, setEditingItem] = React.useState<ItemRecord | null>(null)
+  const [deletingItem, setDeletingItem] = React.useState<ItemRecord | null>(null)
 
   const itemsQuery = useItemsList()
+  const deleteItemMutation = useMutation(
+    trpc.inventory.deleteItem.mutationOptions(),
+  )
+
+  async function handleConfirmDelete() {
+    if (!companyId || !deletingItem) return
+    try {
+      await deleteItemMutation.mutateAsync({
+        companyId,
+        itemId: deletingItem.id,
+      })
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: trpc.inventory.listItems.queryKey({ companyId }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: trpc.inventory.listStockBalances.queryKey({ companyId }),
+        }),
+      ])
+      toast.success('Item deleted.')
+      setDeletingItem(null)
+    } catch (error) {
+      toastActionError(error, 'Could not delete item.')
+    }
+  }
 
   const items = itemsQuery.data
   const filtered = items.filter((item) => {
@@ -156,15 +204,27 @@ export function ItemsPanel() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button
-                        aria-label={`Edit ${item.name}`}
-                        onClick={() => setEditingItem(item)}
-                        size="icon"
-                        type="button"
-                        variant="ghost"
-                      >
-                        <PencilIcon />
-                      </Button>
+                      <div className="flex items-center justify-end gap-1">
+                        <Button
+                          aria-label={`Edit ${item.name}`}
+                          onClick={() => setEditingItem(item)}
+                          size="icon"
+                          type="button"
+                          variant="ghost"
+                        >
+                          <PencilIcon />
+                        </Button>
+                        <Button
+                          aria-label={`Delete ${item.name}`}
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          onClick={() => setDeletingItem(item)}
+                          size="icon"
+                          type="button"
+                          variant="ghost"
+                        >
+                          <Trash2Icon />
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))
@@ -173,6 +233,33 @@ export function ItemsPanel() {
           </Table>
         </CardContent>
       </Card>
+      <AlertDialog
+        onOpenChange={(open) => {
+          if (!open) setDeletingItem(null)
+        }}
+        open={Boolean(deletingItem)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete item?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deletingItem
+                ? `Delete ${deletingItem.name}? This cannot be undone.`
+                : ''}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteItemMutation.isPending}
+              onClick={() => void handleConfirmDelete()}
+              variant="destructive"
+            >
+              {deleteItemMutation.isPending ? 'Deleting…' : 'Delete'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </WorkspacePage>
   )
 }

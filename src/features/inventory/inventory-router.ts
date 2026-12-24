@@ -13,6 +13,7 @@ import {
 import {
   assignMissingBarcodes,
   createItem,
+  deleteItem,
   listItemsByCompany,
   updateItem,
 } from '#/features/inventory/item-service.ts'
@@ -402,6 +403,25 @@ export const createInventoryRouter = (
           })
         }
         return item
+      }),
+    deleteItem: capabilityProcedure('manage_inventory')
+      .input(
+        z.object({
+          companyId: z.string().uuid(),
+          itemId: z.string().uuid(),
+        }),
+      )
+      .mutation(async ({ ctx, input }) => {
+        const deleted = await deleteItem(itemRepository, input)
+        await recordMasterEvent(audit, {
+          companyId: deleted.companyId,
+          actorUserId: ctx.userId,
+          action: 'item.deleted',
+          entityType: 'item',
+          entityId: deleted.id,
+          label: deleted.name,
+        })
+        return deleted
       }),
     assignBarcodes: capabilityProcedure('manage_inventory')
       .input(assignBarcodesInputSchema)

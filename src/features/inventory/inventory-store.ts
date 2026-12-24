@@ -3,6 +3,8 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 import { getDb } from '#/db/client.ts'
 import * as schema from '#/db/schema.ts'
 
+import { InvalidItemError } from '#/features/inventory/item-service.ts'
+
 import type { AppDatabase } from '#/db/client.ts'
 import type {
   ItemRecord,
@@ -31,6 +33,15 @@ export class InMemoryItemRepository implements ItemRepository {
     }
     this.items[index] = item
     return item
+  }
+
+  async delete(companyId: string, itemId: string) {
+    const index = this.items.findIndex(
+      (entry) => entry.id === itemId && entry.companyId === companyId,
+    )
+    if (index !== -1) {
+      this.items.splice(index, 1)
+    }
   }
 
   async findById(id: string) {
@@ -266,6 +277,30 @@ export class DrizzleItemRepository implements ItemRepository {
       .where(eq(schema.items.companyId, companyId))
 
     return items.map(mapRowToItemRecord)
+  }
+
+  async delete(companyId: string, itemId: string) {
+    try {
+      await this.database
+        .delete(schema.items)
+        .where(
+          and(
+            eq(schema.items.id, itemId),
+            eq(schema.items.companyId, companyId),
+          ),
+        )
+    } catch (error) {
+      const code =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? String((error as { code?: unknown }).code)
+          : ''
+      if (code === '23503') {
+        throw new InvalidItemError(
+          'Cannot delete this item because it is used in existing transactions or stock movements.',
+        )
+      }
+      throw error
+    }
   }
 }
 

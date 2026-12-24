@@ -49,6 +49,7 @@ export type ItemRecord = CreateItemInput & {
 export interface ItemRepository {
   create: (item: ItemRecord) => Promise<ItemRecord>
   update: (item: ItemRecord) => Promise<ItemRecord>
+  delete: (companyId: string, itemId: string) => Promise<void>
   findById: (id: string) => Promise<ItemRecord | null>
   listByCompanyId: (companyId: string) => Promise<Array<ItemRecord>>
 }
@@ -326,6 +327,18 @@ export async function listItemsByCompany(
   companyId: string,
 ): Promise<Array<ItemRecord>> {
   return repository.listByCompanyId(companyId)
+}
+
+export async function deleteItem(
+  repository: ItemRepository,
+  input: { companyId: string; itemId: string },
+): Promise<ItemRecord> {
+  const existing = await repository.findById(input.itemId)
+  if (!existing || existing.companyId !== input.companyId) {
+    throw new ItemNotFoundError(input.itemId)
+  }
+  await repository.delete(input.companyId, input.itemId)
+  return existing
 }
 
 /**
