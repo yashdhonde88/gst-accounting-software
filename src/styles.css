@@ -501,7 +501,7 @@ body {
 
 [data-voucher-grid] th[data-voucher-col='batch'],
 [data-voucher-grid] td[data-voucher-col='batch'] {
-  width: 6.25rem;
+  width: 8rem;
   @apply px-1;
 }
 

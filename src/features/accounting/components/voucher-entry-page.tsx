@@ -716,6 +716,32 @@ function VoucherEntryForm({
 
   function itemLineFields(item: ItemRecord) {
     const listRate = activePriceListId ? priceListRates[item.id] : undefined
+    if (isSales) {
+      return {
+        itemId: item.id,
+        itemName: item.name,
+        hsnCode: item.hsnCode,
+        gstRate: item.gstRate,
+        unit: item.baseUnit,
+        uqc: uqcForUnit(item.baseUnit),
+        batchNo: '',
+        manufactureDate: '',
+        expiryDate: '',
+        freeQuantity: '',
+        rate: '0.00',
+        mrp: item.mrp,
+        discountPercent: '0',
+        textDiscountPercent:
+          item.discountPercent && Number(item.discountPercent) > 0
+            ? item.discountPercent
+            : '',
+        retailDiscountPercent:
+          item.saleRateDiscount && Number(item.saleRateDiscount) > 0
+            ? item.saleRateDiscount
+            : '',
+        godownName: godown,
+      }
+    }
     return {
       itemId: item.id,
       itemName: item.name,
@@ -727,13 +753,7 @@ function VoucherEntryForm({
       manufactureDate: item.manufactureDate ?? '',
       expiryDate: item.expiryDate ?? '',
       freeQuantity: '',
-      rate:
-        listRate ??
-        (isSales
-          ? invoiceType === 'retail' && Number(item.mrp) > 0
-            ? item.mrp
-            : item.saleRate
-          : item.purchaseRate),
+      rate: listRate ?? item.purchaseRate,
       mrp: item.mrp,
       textDiscountPercent:
         item.discountPercent && Number(item.discountPercent) > 0
@@ -747,6 +767,70 @@ function VoucherEntryForm({
     }
   }
 
+  function getBatchRecordsForItem(itemId: string) {
+    const primary = items.find((entry) => entry.id === itemId)
+    if (!primary) return []
+    const primaryBaseName = primary.name.replace(/\s*\([^()]+\)$/, '').trim()
+    const matchingItems = items.filter((entry) => {
+      if (entry.id === primary.id) return true
+      const baseName = entry.name.replace(/\s*\([^()]+\)$/, '').trim()
+      return baseName.toLowerCase() === primaryBaseName.toLowerCase()
+    })
+    return matchingItems.map((entry) => {
+      const batchNo = entry.alternateUnit.trim() || 'Default'
+      const mfg = entry.manufactureDate ?? ''
+      const exp = entry.expiryDate ?? ''
+      const textDisc =
+        entry.discountPercent && Number(entry.discountPercent) > 0
+          ? entry.discountPercent
+          : '0'
+      const retailDisc =
+        entry.saleRateDiscount && Number(entry.saleRateDiscount) > 0
+          ? entry.saleRateDiscount
+          : '0'
+      return {
+        value: `${entry.id}::${batchNo}`,
+        batchNo,
+        item: entry,
+        manufactureDate: mfg,
+        expiryDate: exp,
+        mrp: entry.mrp,
+        saleRate: entry.saleRate,
+        textDiscountPercent: textDisc,
+        retailDiscountPercent: retailDisc,
+      }
+    })
+  }
+
+  function selectBatch(key: string, line: VoucherLineDraft, batchValue: string) {
+    const batches = getBatchRecordsForItem(line.itemId)
+    const picked = batches.find((entry) => entry.value === batchValue)
+    if (!picked) return
+    const listRate = activePriceListId
+      ? priceListRates[picked.item.id]
+      : undefined
+    const nextRate =
+      invoiceType === 'retail'
+        ? Number(picked.mrp) > 0
+          ? picked.mrp
+          : picked.saleRate
+        : (listRate ?? picked.saleRate)
+    const nextDiscount =
+      invoiceType === 'retail'
+        ? picked.retailDiscountPercent
+        : picked.textDiscountPercent
+    updateLine(key, {
+      batchNo: picked.batchNo,
+      manufactureDate: picked.manufactureDate,
+      expiryDate: picked.expiryDate,
+      mrp: picked.mrp,
+      textDiscountPercent: picked.textDiscountPercent,
+      retailDiscountPercent: picked.retailDiscountPercent,
+      rate: nextRate,
+      discountPercent: nextDiscount,
+    })
+  }
+
   function handleInvoiceTypeChange(nextType: 'tax' | 'retail') {
     setInvoiceType(nextType)
     setLines((current) =>
@@ -757,11 +841,29 @@ function VoucherEntryForm({
         const listRate = activePriceListId
           ? priceListRates[matched.id]
           : undefined
+        const mrpValue = line.mrp ?? matched.mrp
         const nextRate =
-          nextType === 'retail' && Number(matched.mrp) > 0
-            ? matched.mrp
+          nextType === 'retail'
+            ? Number(mrpValue) > 0
+              ? mrpValue
+              : matched.saleRate
             : (listRate ?? matched.saleRate)
-        return { ...line, rate: nextRate }
+        const textDisc =
+          line.textDiscountPercent ??
+          (matched.discountPercent && Number(matched.discountPercent) > 0
+            ? matched.discountPercent
+            : '0')
+        const retailDisc =
+          line.retailDiscountPercent ??
+          (matched.saleRateDiscount && Number(matched.saleRateDiscount) > 0
+            ? matched.saleRateDiscount
+            : '0')
+        const nextDiscount = line.batchNo
+          ? nextType === 'retail'
+            ? retailDisc || '0'
+            : textDisc || '0'
+          : line.discountPercent
+        return { ...line, rate: nextRate, discountPercent: nextDiscount }
       }),
     )
   }
@@ -1609,32 +1711,68 @@ function VoucherEntryForm({
                         </div>
                       </TableCell>
                       <TableCell data-voucher-col="batch" data-voucher-grid-cell>
-                        <Input
-                          data-voucher-grid-control
-                          onChange={(event) =>
-                            updateLine(line.key, {
-                              batchNo: event.target.value,
-                            })
-                          }
-                          onFocus={() => {
-                            activeRowIndexRef.current = rowIndex
-                          }}
-                          placeholder="—"
-                          value={line.batchNo ?? ''}
-                          variant="grid"
-                        />
+                        {isSales ? (
+                          <MasterLookup
+                            appearance="grid"
+                            disabled={!line.itemId}
+                            emptyText="No batches for this item."
+                            onFocus={() => {
+                              activeRowIndexRef.current = rowIndex
+                            }}
+                            onPicked={() =>
+                              focusVoucherCell(`${rowIndex}-quantity`)
+                            }
+                            onValueChange={(value) =>
+                              selectBatch(line.key, line, value)
+                            }
+                            options={getBatchRecordsForItem(line.itemId).map(
+                              (batch) => ({
+                                value: batch.value,
+                                label: batch.batchNo,
+                                keywords: `${batch.batchNo} ${batch.manufactureDate} ${batch.expiryDate}`,
+                                description: `MFG: ${batch.manufactureDate || '—'} · EXP: ${batch.expiryDate || '—'} · MRP: ${formatInr(batch.mrp)} · Text disc: ${batch.textDiscountPercent}% · Retail disc: ${batch.retailDiscountPercent}%`,
+                              }),
+                            )}
+                            placeholder="Select batch"
+                            searchPlaceholder="Search batch no / MFG / EXP"
+                            title="Batch lookup"
+                            value={
+                              getBatchRecordsForItem(line.itemId).find(
+                                (batch) => batch.batchNo === line.batchNo,
+                              )?.value ?? ''
+                            }
+                          />
+                        ) : (
+                          <Input
+                            data-voucher-grid-control
+                            onChange={(event) =>
+                              updateLine(line.key, {
+                                batchNo: event.target.value,
+                              })
+                            }
+                            onFocus={() => {
+                              activeRowIndexRef.current = rowIndex
+                            }}
+                            placeholder="—"
+                            value={line.batchNo ?? ''}
+                            variant="grid"
+                          />
+                        )}
                       </TableCell>
                       <TableCell data-voucher-col="mfg" data-voucher-grid-cell>
                         <Input
+                          className={isSales ? 'bg-muted/30' : undefined}
                           data-voucher-grid-control
-                          onChange={(event) =>
+                          onChange={(event) => {
+                            if (isSales) return
                             updateLine(line.key, {
                               manufactureDate: event.target.value,
                             })
-                          }
+                          }}
                           onFocus={() => {
                             activeRowIndexRef.current = rowIndex
                           }}
+                          readOnly={isSales}
                           type="date"
                           value={line.manufactureDate ?? ''}
                           variant="grid"
@@ -1642,15 +1780,18 @@ function VoucherEntryForm({
                       </TableCell>
                       <TableCell data-voucher-col="exp" data-voucher-grid-cell>
                         <Input
+                          className={isSales ? 'bg-muted/30' : undefined}
                           data-voucher-grid-control
-                          onChange={(event) =>
+                          onChange={(event) => {
+                            if (isSales) return
                             updateLine(line.key, {
                               expiryDate: event.target.value,
                             })
-                          }
+                          }}
                           onFocus={() => {
                             activeRowIndexRef.current = rowIndex
                           }}
+                          readOnly={isSales}
                           type="date"
                           value={line.expiryDate ?? ''}
                           variant="grid"
@@ -1721,34 +1862,35 @@ function VoucherEntryForm({
                       </TableCell>
                       <TableCell data-voucher-col="rate" data-voucher-grid-cell>
                         <Input
-                          className="tabular-nums"
+                          className={cn(
+                            'tabular-nums',
+                            isSales && 'bg-muted/30',
+                          )}
                           data-voucher-cell={`${rowIndex}-rate`}
                           data-voucher-grid-control
                           variant="grid"
-                          onChange={(event) =>
+                          onChange={(event) => {
+                            if (isSales) return
                             updateLine(line.key, { rate: event.target.value })
-                          }
+                          }}
                           onFocus={() => {
                             activeRowIndexRef.current = rowIndex
                           }}
                           onKeyDown={(event) =>
                             handleGridKeyDown(event, rowIndex, 'rate')
                           }
+                          readOnly={isSales}
                           value={line.rate}
                         />
                       </TableCell>
                       {isSales ? (
                         <TableCell data-voucher-col="disc" data-voucher-grid-cell>
                           <Input
-                            className="tabular-nums"
+                            className="bg-muted/30 tabular-nums"
                             data-voucher-cell={`${rowIndex}-discountPercent`}
                             data-voucher-grid-control
+                            readOnly
                             variant="grid"
-                            onChange={(event) =>
-                              updateLine(line.key, {
-                                discountPercent: event.target.value,
-                              })
-                            }
                             onFocus={() => {
                               activeRowIndexRef.current = rowIndex
                             }}
