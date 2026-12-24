@@ -39,6 +39,7 @@ import {
 } from '#/components/ui/table.tsx'
 import { FieldGroup } from '#/features/app-shell/components/field-label.tsx'
 import { WorkspacePage } from '#/features/app-shell/components/workspace-page.tsx'
+import { stateLabel } from '#/features/app-shell/data/india-masters.ts'
 import { useWorkspace } from '#/features/app-shell/workspace-context.tsx'
 import { formatInr } from '#/lib/format-inr.ts'
 import { toastActionError } from '#/features/app-shell/form-error.ts'
@@ -86,7 +87,7 @@ export function SalesDocumentsPanel() {
   const { activeFinancialYearId, companyId, isReady } = useWorkspace()
   const [eWayBillTarget, setEWayBillTarget] =
     React.useState<EWayBillTarget | null>(null)
-  const [documentType, setDocumentType] =
+  const [documentType] =
     React.useState<keyof typeof documentTypeLabels>('quotation')
   const [documentNumber, setDocumentNumber] = React.useState('')
   const [documentDate, setDocumentDate] = React.useState(
@@ -120,6 +121,7 @@ export function SalesDocumentsPanel() {
   const customers = (partiesQuery.data ?? []).filter(
     (party) => party.partyType === 'customer' || party.partyType === 'both',
   )
+  const selectedCustomer = customers.find((party) => party.id === customerId)
   const items = itemsQuery.data ?? []
 
   React.useEffect(() => {
@@ -244,29 +246,6 @@ export function SalesDocumentsPanel() {
           </CardHeader>
           <CardContent>
             <form className="flex flex-col gap-3" onSubmit={handleCreate}>
-              <FieldGroup label="Document type">
-                <Select
-                  onValueChange={(value) =>
-                    setDocumentType(value as keyof typeof documentTypeLabels)
-                  }
-                  value={documentType}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {Object.entries(documentTypeLabels).map(
-                        ([value, label]) => (
-                          <SelectItem key={value} value={value}>
-                            {label}
-                          </SelectItem>
-                        ),
-                      )}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </FieldGroup>
               <FieldGroup label="Document number">
                 <Input
                   onChange={(event) => setDocumentNumber(event.target.value)}
@@ -293,6 +272,68 @@ export function SalesDocumentsPanel() {
                   </SelectContent>
                 </Select>
               </FieldGroup>
+              {selectedCustomer ? (
+                <div className="grid gap-2 rounded-lg border border-border bg-muted/30 p-3 text-xs sm:grid-cols-2">
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-muted-foreground">GSTIN</span>
+                    <span className="font-mono font-medium">
+                      {selectedCustomer.gstin || 'Unregistered'}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-muted-foreground">PAN</span>
+                    <span className="font-mono font-medium">
+                      {selectedCustomer.pan || '—'}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-muted-foreground">State / POS</span>
+                    <span className="font-medium">
+                      {stateLabel(selectedCustomer.stateCode)}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-muted-foreground">Phone</span>
+                    <span className="font-medium">
+                      {selectedCustomer.contactPhone || '—'}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-muted-foreground">Email</span>
+                    <span className="truncate font-medium">
+                      {selectedCustomer.contactEmail || '—'}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-muted-foreground">
+                      Terms / Credit limit
+                    </span>
+                    <span className="font-medium">
+                      {selectedCustomer.paymentTermsDays} days
+                      {selectedCustomer.creditLimit
+                        ? ` · ${formatInr(selectedCustomer.creditLimit)}`
+                        : ''}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-0.5 sm:col-span-2">
+                    <span className="text-muted-foreground">
+                      Billing address
+                    </span>
+                    <span className="font-medium">
+                      {selectedCustomer.billingAddress ||
+                        [
+                          selectedCustomer.addressLine1,
+                          selectedCustomer.addressLine2,
+                          selectedCustomer.city,
+                          selectedCustomer.pincode,
+                        ]
+                          .filter(Boolean)
+                          .join(', ') ||
+                        '—'}
+                    </span>
+                  </div>
+                </div>
+              ) : null}
               <div className="flex flex-col gap-3">
                 {lines.map((line, index) => (
                   <div
@@ -356,6 +397,39 @@ export function SalesDocumentsPanel() {
                           value={line.rate}
                         />
                       </FieldGroup>
+                      {(() => {
+                        const selectedItem = items.find(
+                          (entry) => entry.id === line.itemId,
+                        )
+                        const qty = Number(line.quantity)
+                        const rate = Number(line.rate || selectedItem?.saleRate || 0)
+                        const gstRate = Number(selectedItem?.gstRate || 0)
+                        const taxable =
+                          Number.isFinite(qty) && Number.isFinite(rate)
+                            ? qty * rate
+                            : 0
+                        const gstAmount =
+                          Number.isFinite(gstRate) ? taxable * (gstRate / 100) : 0
+                        const lineTotal = taxable + gstAmount
+                        return (
+                          <>
+                            <FieldGroup label="GST">
+                              <Input
+                                className="bg-muted/40 tabular-nums"
+                                readOnly
+                                value={`${gstRate}% (${formatInr(gstAmount)})`}
+                              />
+                            </FieldGroup>
+                            <FieldGroup label="Total amount">
+                              <Input
+                                className="bg-muted/40 font-medium tabular-nums"
+                                readOnly
+                                value={formatInr(lineTotal)}
+                              />
+                            </FieldGroup>
+                          </>
+                        )
+                      })()}
                     </div>
                   </div>
                 ))}
