@@ -38,6 +38,7 @@ import type { ItemRecord } from '#/features/inventory/item-service.ts'
 
 const emptyForm = {
   name: '',
+  companyName: '',
   alias: '',
   barcode: '',
   group: 'Fabrics',
@@ -58,10 +59,29 @@ const emptyForm = {
   tracksInventory: 'yes',
 }
 
+function splitItemNameAndCompany(rawName: string): {
+  name: string
+  companyName: string
+} {
+  const match = rawName.trim().match(/^(.*?)\s*\(([^()]+)\)$/)
+  if (!match || !match[1].trim()) {
+    return { name: rawName, companyName: '' }
+  }
+  return { name: match[1].trim(), companyName: match[2].trim() }
+}
+
+function formatItemNameWithCompany(name: string, companyName: string): string {
+  const base = name.trim()
+  const company = companyName.trim()
+  return company ? `${base} (${company})` : base
+}
+
 function formFromItem(item: ItemRecord): typeof emptyForm {
+  const parsed = splitItemNameAndCompany(item.name)
   return {
     ...emptyForm,
-    name: item.name,
+    name: parsed.name,
+    companyName: parsed.companyName,
     alias: item.alias,
     barcode: item.barcode ?? '',
     group: item.itemGroup,
@@ -214,7 +234,7 @@ export function CreateItemDialog({
     setFormError(null)
     const details = {
       companyId,
-      name: form.name.trim(),
+      name: formatItemNameWithCompany(form.name, form.companyName),
       alias: form.alias.trim(),
       barcode: form.barcode.trim(),
       itemGroup: form.group,
@@ -290,6 +310,17 @@ export function CreateItemDialog({
               onChange={(event) => updateForm('name', event.target.value)}
               required
               value={form.name}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5 sm:col-span-2">
+            <Label className="text-sm" htmlFor="item-company-name">
+              Company name
+            </Label>
+            <Input
+              id="item-company-name"
+              onChange={(event) => updateForm('companyName', event.target.value)}
+              placeholder="Optional"
+              value={form.companyName}
             />
           </div>
           <div className="flex flex-col gap-1.5">
