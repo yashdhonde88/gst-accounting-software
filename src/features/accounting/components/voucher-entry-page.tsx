@@ -1107,13 +1107,7 @@ function VoucherEntryForm({
   const saving = postSales.isPending || postPurchase.isPending
 
   const transportFilledCount = isSales
-    ? countFilled(
-        poReference,
-        challanRef,
-        transportMode,
-        vehicleNo,
-        lrNumber,
-      )
+    ? countFilled(transportMode, vehicleNo, lrNumber, narration)
     : countFilled(transportMode, vehicleNo)
   const activeLineTotals = React.useMemo(() => {
     const active = computedLines.filter((line) => Boolean(line.itemId))
@@ -1376,36 +1370,6 @@ function VoucherEntryForm({
             </CollapsibleTrigger>
             <CollapsibleContent>
               <section className="grid gap-3 pt-2 sm:grid-cols-2 lg:grid-cols-3">
-                {isSales ? (
-                  <>
-                    <div className="flex flex-col gap-1.5">
-                      <Label
-                        className="text-xs font-normal text-muted-foreground"
-                        htmlFor="po-ref"
-                      >
-                        PO / order ref
-                      </Label>
-                      <Input
-                        id="po-ref"
-                        onChange={(event) => setPoReference(event.target.value)}
-                        value={poReference}
-                      />
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                      <Label
-                        className="text-xs font-normal text-muted-foreground"
-                        htmlFor="challan-ref"
-                      >
-                        Challan ref
-                      </Label>
-                      <Input
-                        id="challan-ref"
-                        onChange={(event) => setChallanRef(event.target.value)}
-                        value={challanRef}
-                      />
-                    </div>
-                  </>
-                ) : null}
                 <div className="flex flex-col gap-1.5">
                   <Label
                     className="text-xs font-normal text-muted-foreground"
@@ -1434,19 +1398,36 @@ function VoucherEntryForm({
                   />
                 </div>
                 {isSales ? (
-                  <div className="flex flex-col gap-1.5">
-                    <Label
-                      className="text-xs font-normal text-muted-foreground"
-                      htmlFor="lr-number"
-                    >
-                      LR / AWB
-                    </Label>
-                    <Input
-                      id="lr-number"
-                      onChange={(event) => setLrNumber(event.target.value)}
-                      value={lrNumber}
-                    />
-                  </div>
+                  <>
+                    <div className="flex flex-col gap-1.5">
+                      <Label
+                        className="text-xs font-normal text-muted-foreground"
+                        htmlFor="lr-number"
+                      >
+                        LR / AWB
+                      </Label>
+                      <Input
+                        id="lr-number"
+                        onChange={(event) => setLrNumber(event.target.value)}
+                        value={lrNumber}
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1.5 sm:col-span-2 lg:col-span-3">
+                      <Label
+                        className="text-xs font-normal text-muted-foreground"
+                        htmlFor="transport-narration"
+                      >
+                        Narration
+                      </Label>
+                      <Textarea
+                        id="transport-narration"
+                        onChange={(event) => setNarration(event.target.value)}
+                        placeholder="Optional notes"
+                        rows={2}
+                        value={narration}
+                      />
+                    </div>
+                  </>
                 ) : null}
               </section>
             </CollapsibleContent>
