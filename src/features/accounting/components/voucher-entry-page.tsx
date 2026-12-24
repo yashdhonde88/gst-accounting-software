@@ -809,10 +809,8 @@ function VoucherEntryForm({
       ? priceListRates[picked.item.id]
       : undefined
     const nextRate =
-      invoiceType === 'retail'
-        ? Number(picked.mrp) > 0
-          ? picked.mrp
-          : picked.saleRate
+      Number(picked.mrp) > 0
+        ? picked.mrp
         : (listRate ?? picked.saleRate)
     const nextDiscount =
       invoiceType === 'retail'
@@ -842,10 +840,8 @@ function VoucherEntryForm({
           : undefined
         const mrpValue = line.mrp ?? matched.mrp
         const nextRate =
-          nextType === 'retail'
-            ? Number(mrpValue) > 0
-              ? mrpValue
-              : matched.saleRate
+          Number(mrpValue) > 0
+            ? mrpValue
             : (listRate ?? matched.saleRate)
         const textDisc =
           line.textDiscountPercent ??
@@ -1635,11 +1631,7 @@ function VoucherEntryForm({
                     <TableHead data-voucher-col="unit">Unit</TableHead>
                     <TableHead data-voucher-col="free">Free</TableHead>
                     <TableHead data-voucher-col="rate">
-                      {isSales
-                        ? invoiceType === 'retail'
-                          ? 'MRP'
-                          : 'Sale Rate'
-                        : 'Purchase Rate'}
+                      {isSales ? 'MRP' : 'Purchase Rate'}
                     </TableHead>
                     {isSales ? (
                       <TableHead data-voucher-col="disc">Disc%</TableHead>
