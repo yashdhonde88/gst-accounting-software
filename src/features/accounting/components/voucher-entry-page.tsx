@@ -715,7 +715,6 @@ function VoucherEntryForm({
   }
 
   function itemLineFields(item: ItemRecord) {
-    const listRate = activePriceListId ? priceListRates[item.id] : undefined
     if (isSales) {
       return {
         itemId: item.id,
@@ -749,20 +748,14 @@ function VoucherEntryForm({
       gstRate: item.gstRate,
       unit: item.baseUnit,
       uqc: uqcForUnit(item.baseUnit),
-      batchNo: item.alternateUnit,
-      manufactureDate: item.manufactureDate ?? '',
-      expiryDate: item.expiryDate ?? '',
+      batchNo: '',
+      manufactureDate: '',
+      expiryDate: '',
       freeQuantity: '',
-      rate: listRate ?? item.purchaseRate,
-      mrp: item.mrp,
-      textDiscountPercent:
-        item.discountPercent && Number(item.discountPercent) > 0
-          ? item.discountPercent
-          : '',
-      retailDiscountPercent:
-        item.saleRateDiscount && Number(item.saleRateDiscount) > 0
-          ? item.saleRateDiscount
-          : '',
+      rate: '',
+      mrp: '',
+      textDiscountPercent: '',
+      retailDiscountPercent: '',
       godownName: godown,
     }
   }
