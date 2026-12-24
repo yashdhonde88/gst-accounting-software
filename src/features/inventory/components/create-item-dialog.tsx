@@ -54,7 +54,6 @@ const emptyForm = {
   manufactureDate: '',
   expiryDate: '',
   reorderLevel: '',
-  openingQuantity: '',
   openingGodowns: [] as Array<string>,
   tracksInventory: 'yes',
 }
@@ -240,10 +239,7 @@ export function CreateItemDialog({
       } else {
         const result = await createItem.mutateAsync({
           ...details,
-          openingQuantity:
-            form.tracksInventory === 'yes' && form.openingQuantity.trim()
-              ? form.openingQuantity.trim()
-              : null,
+          openingQuantity: null,
           openingOccurredOn: new Date().toISOString().slice(0, 10),
         })
         onCreated?.(result.item)
@@ -553,22 +549,7 @@ export function CreateItemDialog({
             </Select>
           </div>
           {item ? null : (
-            <>
-              <div className="flex flex-col gap-1.5">
-                <Label className="text-sm" htmlFor="item-open">
-                  Opening stock qty
-                </Label>
-                <Input
-                  disabled={form.tracksInventory !== 'yes'}
-                  id="item-open"
-                  onChange={(event) =>
-                    updateForm('openingQuantity', event.target.value)
-                  }
-                  placeholder="Optional"
-                  value={form.openingQuantity}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5 sm:col-span-2">
+            <div className="flex flex-col gap-1.5 sm:col-span-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-medium">Opening godown</span>
                   {form.openingGodowns.length > 0 ? (
@@ -608,7 +589,6 @@ export function CreateItemDialog({
                   </div>
                 )}
               </div>
-            </>
           )}
         </div>
         {formError ? (

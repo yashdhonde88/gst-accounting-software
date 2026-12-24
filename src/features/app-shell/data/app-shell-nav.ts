@@ -7,7 +7,6 @@ import {
   BriefcaseBusinessIcon,
   Building2Icon,
   ClipboardListIcon,
-  ContactIcon,
   CuboidIcon,
   DatabaseIcon,
   FileBarChartIcon,
@@ -25,7 +24,6 @@ import {
   TrendingUpIcon,
   Undo2Icon,
   UploadIcon,
-  UsersIcon,
   WalletIcon,
   WrenchIcon,
 } from 'lucide-react'
@@ -146,18 +144,6 @@ export const appNav: Array<AppNavSection> = [
     label: 'Accounts',
     path: '/app/accounts',
     icon: WalletIcon,
-  },
-  {
-    kind: 'group',
-    label: 'Parties',
-    icon: UsersIcon,
-    items: [
-      {
-        label: 'Customers & suppliers',
-        path: '/app/masters/parties',
-        icon: ContactIcon,
-      },
-    ],
   },
   {
     kind: 'group',
