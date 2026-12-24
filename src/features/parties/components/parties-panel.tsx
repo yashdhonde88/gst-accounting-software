@@ -97,17 +97,6 @@ export function PartiesPanel({
       companyId && isReady ? { companyId } : skipToken,
     ),
   )
-  const priceListsQuery = useQuery(
-    trpc.inventory.listPriceLists.queryOptions(
-      companyId && isReady ? { companyId } : skipToken,
-    ),
-  )
-
-  const priceListNameById = React.useMemo(() => {
-    return new Map(
-      (priceListsQuery.data ?? []).map((list) => [list.id, list.name]),
-    )
-  }, [priceListsQuery.data])
 
   const outstandingByPartyId = React.useMemo(() => {
     const map = new Map<string, number>()
@@ -148,7 +137,7 @@ export function PartiesPanel({
 
   const isSimpleTab = filter === 'income' || filter === 'expense'
   const isBankTab = filter === 'bank' || filter === 'bank_loan'
-  const colCount = isSimpleTab ? 3 : isBankTab ? 8 : 10
+  const colCount = isSimpleTab ? 3 : isBankTab ? 8 : 9
 
   const pageTitle =
     filter === 'customer'
@@ -263,7 +252,6 @@ export function PartiesPanel({
                     <TableHead>City</TableHead>
                     <TableHead>Credit limit</TableHead>
                     <TableHead>Terms</TableHead>
-                    <TableHead>Price list</TableHead>
                     <TableHead className="text-right">Outstanding</TableHead>
                   </>
                 )}
@@ -341,12 +329,6 @@ export function PartiesPanel({
                             {paymentTermsOptions.find(
                               (term) => term.days === party.paymentTermsDays,
                             )?.label ?? `${party.paymentTermsDays}d`}
-                          </TableCell>
-                          <TableCell className="truncate">
-                            {party.priceListId
-                              ? (priceListNameById.get(party.priceListId) ??
-                                'Assigned')
-                              : '—'}
                           </TableCell>
                           <TableCell className="text-right tabular-nums">
                             {formatInr(outstandingByPartyId.get(party.id) ?? 0)}
