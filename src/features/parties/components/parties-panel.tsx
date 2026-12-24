@@ -132,13 +132,23 @@ export function PartiesPanel({
     return map
   }, [openingBalancesQuery.data, purchasesQuery.data, salesQuery.data])
 
+  const openingByPartyId = React.useMemo(() => {
+    return new Map(
+      (openingBalancesQuery.data ?? []).map((entry) => [entry.partyId, entry]),
+    )
+  }, [openingBalancesQuery.data])
+
   const parties = partiesQuery.data
   const filtered = parties.filter((party) => {
     const matchesFilter = filter === 'all' || party.partyType === filter
     const haystack =
-      `${party.name} ${party.gstin ?? ''} ${party.stateCode}`.toLowerCase()
+      `${party.name} ${party.gstin ?? ''} ${party.stateCode} ${party.addressLine1 ?? ''} ${party.addressLine2 ?? ''} ${party.city ?? ''}`.toLowerCase()
     return matchesFilter && haystack.includes(query.trim().toLowerCase())
   })
+
+  const isSimpleTab = filter === 'income' || filter === 'expense'
+  const isBankTab = filter === 'bank' || filter === 'bank_loan'
+  const colCount = isSimpleTab ? 3 : isBankTab ? 8 : 10
 
   const pageTitle =
     filter === 'customer'
@@ -218,7 +228,13 @@ export function PartiesPanel({
             </Tabs>
             <SearchInput
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search name or GSTIN"
+              placeholder={
+                isBankTab
+                  ? 'Search name, bank, IFSC or branch'
+                  : isSimpleTab
+                    ? 'Search name'
+                    : 'Search name or GSTIN'
+              }
               value={query}
               wrapperClassName="w-full max-w-sm"
             />
@@ -230,13 +246,27 @@ export function PartiesPanel({
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead>Type</TableHead>
-                <TableHead>GSTIN</TableHead>
-                <TableHead>State</TableHead>
-                <TableHead>City</TableHead>
-                <TableHead>Credit limit</TableHead>
-                <TableHead>Terms</TableHead>
-                <TableHead>Price list</TableHead>
-                <TableHead className="text-right">Outstanding</TableHead>
+                {isSimpleTab ? null : isBankTab ? (
+                  <>
+                    <TableHead>Bank name</TableHead>
+                    <TableHead>IFSC code</TableHead>
+                    <TableHead>Branch</TableHead>
+                    <TableHead className="text-right">
+                      Opening balance
+                    </TableHead>
+                    <TableHead>Balance type</TableHead>
+                  </>
+                ) : (
+                  <>
+                    <TableHead>GSTIN</TableHead>
+                    <TableHead>State</TableHead>
+                    <TableHead>City</TableHead>
+                    <TableHead>Credit limit</TableHead>
+                    <TableHead>Terms</TableHead>
+                    <TableHead>Price list</TableHead>
+                    <TableHead className="text-right">Outstanding</TableHead>
+                  </>
+                )}
                 <TableHead className="w-20" />
               </TableRow>
             </TableHeader>
@@ -245,7 +275,7 @@ export function PartiesPanel({
                 <TableRow>
                   <TableCell
                     className="py-10 text-center text-muted-foreground"
-                    colSpan={10}
+                    colSpan={colCount}
                   >
                     Loading…
                   </TableCell>
@@ -254,71 +284,103 @@ export function PartiesPanel({
                 <TableRow>
                   <TableCell
                     className="py-10 text-center text-muted-foreground"
-                    colSpan={10}
+                    colSpan={colCount}
                   >
                     No accounts yet.
                   </TableCell>
                 </TableRow>
               ) : (
-                filtered.map((party) => (
-                  <TableRow key={party.id}>
-                    <TableCell className="font-medium">{party.name}</TableCell>
-                    <TableCell>{partyTypeBadge(party.partyType)}</TableCell>
-                    <TableCell className="font-mono text-xs">
-                      {party.gstin ?? 'Unregistered'}
-                    </TableCell>
-                    <TableCell className="truncate">
-                      {stateLabel(party.stateCode)}
-                    </TableCell>
-                    <TableCell className="truncate">
-                      {party.city || '—'}
-                    </TableCell>
-                    <TableCell>
-                      {party.creditLimit
-                        ? `₹${Number(party.creditLimit).toLocaleString('en-IN')}`
-                        : '—'}
-                    </TableCell>
-                    <TableCell>
-                      {paymentTermsOptions.find(
-                        (term) => term.days === party.paymentTermsDays,
-                      )?.label ?? `${party.paymentTermsDays}d`}
-                    </TableCell>
-                    <TableCell className="truncate">
-                      {party.priceListId
-                        ? (priceListNameById.get(party.priceListId) ??
-                          'Assigned')
-                        : '—'}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatInr(outstandingByPartyId.get(party.id) ?? 0)}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex gap-1">
-                        <Button
-                          aria-label={`Statement for ${party.name}`}
-                          className="text-muted-foreground"
-                          onClick={() => setStatementParty(party)}
-                          size="icon-sm"
-                          title="Statement"
-                          type="button"
-                          variant="ghost"
-                        >
-                          <FileTextIcon />
-                        </Button>
-                        <Button
-                          aria-label={`Edit ${party.name}`}
-                          className="text-muted-foreground"
-                          onClick={() => setEditParty(party)}
-                          size="icon-sm"
-                          type="button"
-                          variant="ghost"
-                        >
-                          <PencilIcon />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))
+                filtered.map((party) => {
+                  const opening = openingByPartyId.get(party.id)
+                  const balanceSideLabel =
+                    (opening?.side ??
+                      (party.partyType === 'bank_loan'
+                        ? 'payable'
+                        : 'receivable')) === 'payable'
+                      ? 'Credit (Cr)'
+                      : 'Debit (Dr)'
+                  return (
+                    <TableRow key={party.id}>
+                      <TableCell className="font-medium">
+                        {party.name}
+                      </TableCell>
+                      <TableCell>{partyTypeBadge(party.partyType)}</TableCell>
+                      {isSimpleTab ? null : isBankTab ? (
+                        <>
+                          <TableCell className="truncate">
+                            {party.addressLine1 || '—'}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs">
+                            {party.addressLine2 || '—'}
+                          </TableCell>
+                          <TableCell className="truncate">
+                            {party.city || '—'}
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            {opening ? formatInr(opening.amount) : '—'}
+                          </TableCell>
+                          <TableCell>{balanceSideLabel}</TableCell>
+                        </>
+                      ) : (
+                        <>
+                          <TableCell className="font-mono text-xs">
+                            {party.gstin ?? 'Unregistered'}
+                          </TableCell>
+                          <TableCell className="truncate">
+                            {stateLabel(party.stateCode)}
+                          </TableCell>
+                          <TableCell className="truncate">
+                            {party.city || '—'}
+                          </TableCell>
+                          <TableCell>
+                            {party.creditLimit
+                              ? `₹${Number(party.creditLimit).toLocaleString('en-IN')}`
+                              : '—'}
+                          </TableCell>
+                          <TableCell>
+                            {paymentTermsOptions.find(
+                              (term) => term.days === party.paymentTermsDays,
+                            )?.label ?? `${party.paymentTermsDays}d`}
+                          </TableCell>
+                          <TableCell className="truncate">
+                            {party.priceListId
+                              ? (priceListNameById.get(party.priceListId) ??
+                                'Assigned')
+                              : '—'}
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            {formatInr(outstandingByPartyId.get(party.id) ?? 0)}
+                          </TableCell>
+                        </>
+                      )}
+                      <TableCell>
+                        <div className="flex gap-1">
+                          <Button
+                            aria-label={`Statement for ${party.name}`}
+                            className="text-muted-foreground"
+                            onClick={() => setStatementParty(party)}
+                            size="icon-sm"
+                            title="Statement"
+                            type="button"
+                            variant="ghost"
+                          >
+                            <FileTextIcon />
+                          </Button>
+                          <Button
+                            aria-label={`Edit ${party.name}`}
+                            className="text-muted-foreground"
+                            onClick={() => setEditParty(party)}
+                            size="icon-sm"
+                            type="button"
+                            variant="ghost"
+                          >
+                            <PencilIcon />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })
               )}
             </TableBody>
           </Table>
