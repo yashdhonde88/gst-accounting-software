@@ -770,12 +770,11 @@ function VoucherEntryForm({
   function getBatchRecordsForItem(itemId: string) {
     const primary = items.find((entry) => entry.id === itemId)
     if (!primary) return []
-    const primaryBaseName = primary.name.replace(/\s*\([^()]+\)$/, '').trim()
-    const matchingItems = items.filter((entry) => {
-      if (entry.id === primary.id) return true
-      const baseName = entry.name.replace(/\s*\([^()]+\)$/, '').trim()
-      return baseName.toLowerCase() === primaryBaseName.toLowerCase()
-    })
+    const matchingItems = items.filter(
+      (entry) =>
+        entry.id === primary.id ||
+        entry.name.toLowerCase() === primary.name.toLowerCase(),
+    )
     return matchingItems.map((entry) => {
       const batchNo = entry.alternateUnit.trim() || 'Default'
       const mfg = entry.manufactureDate ?? ''
