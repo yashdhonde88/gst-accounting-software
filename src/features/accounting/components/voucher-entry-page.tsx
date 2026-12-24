@@ -1664,10 +1664,14 @@ function VoucherEntryForm({
                         <div className="flex min-w-0 flex-col gap-0.5 py-1">
                           <MasterLookup
                             appearance="grid"
-                            createAction={{
-                              label: 'Add new item…',
-                              onSelect: () => openItemCreate(line.key),
-                            }}
+                            createAction={
+                              isSales
+                                ? undefined
+                                : {
+                                    label: 'Add new item…',
+                                    onSelect: () => openItemCreate(line.key),
+                                  }
+                            }
                             emptyText="No items yet."
                             onFocus={() => {
                               activeRowIndexRef.current = rowIndex
