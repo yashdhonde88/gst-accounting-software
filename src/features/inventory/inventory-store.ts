@@ -282,6 +282,9 @@ export class DrizzleItemRepository implements ItemRepository {
   async delete(companyId: string, itemId: string) {
     try {
       await this.database
+        .delete(schema.priceListItems)
+        .where(eq(schema.priceListItems.itemId, itemId))
+      await this.database
         .delete(schema.items)
         .where(
           and(
@@ -290,11 +293,19 @@ export class DrizzleItemRepository implements ItemRepository {
           ),
         )
     } catch (error) {
-      const code =
-        typeof error === 'object' && error !== null && 'code' in error
-          ? String((error as { code?: unknown }).code)
-          : ''
-      if (code === '23503') {
+      let current: unknown = error
+      let pgCode = ''
+      for (let depth = 0; depth < 4 && current; depth += 1) {
+        if (typeof current === 'object' && 'code' in current && current.code) {
+          pgCode = String(current.code)
+          break
+        }
+        current =
+          typeof current === 'object' && 'cause' in current
+            ? current.cause
+            : null
+      }
+      if (pgCode === '23503') {
         throw new InvalidItemError(
           'Cannot delete this item because it is used in existing transactions or stock movements.',
         )
