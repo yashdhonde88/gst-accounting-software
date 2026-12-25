@@ -18,6 +18,7 @@ export type VoucherLineDraft = {
   gstRate: string
   unit: string
   uqc: string
+  itemGroup?: string
   batchNo?: string
   manufactureDate?: string
   expiryDate?: string

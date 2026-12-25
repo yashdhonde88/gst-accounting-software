@@ -283,23 +283,6 @@ export function CreateItemDialog({
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium">Item Group</span>
-            <Select
-              onValueChange={(value) => updateForm('itemCategory', value)}
-              value={form.itemCategory}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectItem value="Raw Material">Raw Material</SelectItem>
-                  <SelectItem value="Finished Goods">Finished Goods</SelectItem>
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex flex-col gap-1.5">
             <Label className="text-sm" htmlFor="item-hsn">
               HSN / SAC
             </Label>

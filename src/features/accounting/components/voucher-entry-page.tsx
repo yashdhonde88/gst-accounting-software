@@ -767,6 +767,11 @@ function VoucherEntryForm({
       gstRate: item.gstRate,
       unit: item.baseUnit,
       uqc: uqcForUnit(item.baseUnit),
+      itemGroup:
+        item.conversionFactor === 'Raw Material' ||
+        item.conversionFactor === 'Finished Goods'
+          ? item.conversionFactor
+          : 'Raw Material',
       batchNo: '',
       manufactureDate: '',
       expiryDate: '',
@@ -1276,7 +1281,8 @@ function VoucherEntryForm({
               gstRate: matched.gstRate,
               baseUnit: matched.baseUnit,
               alternateUnit: serializeItemBatches(nextBatches),
-              conversionFactor: matched.conversionFactor,
+              conversionFactor:
+                latest.itemGroup || matched.conversionFactor || '1',
               mrp: nextMrp,
               reorderLevel: matched.reorderLevel,
               manufactureDate: nextMfg,
@@ -1734,6 +1740,11 @@ function VoucherEntryForm({
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     <TableHead data-voucher-col="item">Item</TableHead>
+                    {!isSales ? (
+                      <TableHead data-voucher-col="item-group">
+                        Item Group
+                      </TableHead>
+                    ) : null}
                     <TableHead data-voucher-col="batch">Batch no</TableHead>
                     <TableHead data-voucher-col="mfg">MFG</TableHead>
                     <TableHead data-voucher-col="exp">EXP</TableHead>
@@ -1806,6 +1817,39 @@ function VoucherEntryForm({
                           ) : null}
                         </div>
                       </TableCell>
+                      {!isSales ? (
+                        <TableCell
+                          data-voucher-col="item-group"
+                          data-voucher-grid-cell
+                        >
+                          {line.itemId ? (
+                            <Select
+                              onValueChange={(value) =>
+                                updateLine(line.key, { itemGroup: value })
+                              }
+                              value={line.itemGroup || 'Raw Material'}
+                            >
+                              <SelectTrigger data-voucher-grid-control>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectGroup>
+                                  <SelectItem value="Raw Material">
+                                    Raw Material
+                                  </SelectItem>
+                                  <SelectItem value="Finished Goods">
+                                    Finished Goods
+                                  </SelectItem>
+                                </SelectGroup>
+                              </SelectContent>
+                            </Select>
+                          ) : (
+                            <span className="block px-2 text-muted-foreground">
+                              —
+                            </span>
+                          )}
+                        </TableCell>
+                      ) : null}
                       <TableCell data-voucher-col="batch" data-voucher-grid-cell>
                         {isSales ? (
                           <MasterLookup
@@ -2104,7 +2148,7 @@ function VoucherEntryForm({
                 </TableBody>
                 <TableFooter>
                   <TableRow className="font-medium">
-                    <TableCell colSpan={4}>Total</TableCell>
+                    <TableCell colSpan={isSales ? 4 : 5}>Total</TableCell>
                     <TableCell
                       className="text-center tabular-nums"
                       data-voucher-col="qty"

@@ -482,7 +482,7 @@ body {
   border-collapse: collapse;
   table-layout: fixed;
   /* Keeps every column readable; narrower screens scroll horizontally. */
-  min-width: 84rem;
+  min-width: 92rem;
 }
 
 [data-voucher-grid] [data-slot='table-head'] {
@@ -497,6 +497,11 @@ body {
 [data-voucher-grid] td[data-voucher-col='item'] {
   width: 13rem;
   min-width: 13rem;
+}
+
+[data-voucher-grid] th[data-voucher-col='item-group'],
+[data-voucher-grid] td[data-voucher-col='item-group'] {
+  width: 8.75rem;
 }
 
 [data-voucher-grid] th[data-voucher-col='batch'],
