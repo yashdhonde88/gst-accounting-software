@@ -211,7 +211,7 @@ export function CreateItemDialog({
       hsnCode: form.hsnCode.trim(),
       gstRate: form.gstRate,
       baseUnit: form.baseUnit,
-      alternateUnit: form.batchNo.trim(),
+      alternateUnit: item ? item.alternateUnit : form.batchNo.trim(),
       conversionFactor: form.itemCategory,
       mrp: form.mrp || '0.00',
       reorderLevel: form.reorderLevel || '0',

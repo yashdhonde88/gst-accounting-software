@@ -93,6 +93,12 @@ import { useProductUpdatesPrompt } from '#/features/product-updates/use-product-
 import type { VoucherPreviewTarget } from '#/features/documents/components/voucher-preview-sheet.tsx'
 import { CreateItemDialog } from '#/features/inventory/components/create-item-dialog.tsx'
 import { findItemByBarcode } from '#/features/inventory/barcode.ts'
+import {
+  deductSaleBatch,
+  parseItemBatches,
+  serializeItemBatches,
+  upsertPurchaseBatch,
+} from '#/features/inventory/item-batches.ts'
 import { CreatePartyDialog } from '#/features/parties/components/create-party-dialog.tsx'
 import {
   SupplyRegionBadge,
@@ -228,6 +234,19 @@ function VoucherEntryForm({
       : party.partyType === 'supplier' || party.partyType === 'both',
   )
   const items = itemsQuery.data
+  const stockBalancesQuery = useQuery(
+    trpc.inventory.listStockBalances.queryOptions(
+      companyId && isReady ? { companyId } : skipToken,
+    ),
+  )
+  const stockQtyByItemId = React.useMemo(() => {
+    return new Map(
+      (stockBalancesQuery.data ?? []).map((entry) => [
+        entry.itemId,
+        entry.quantity,
+      ]),
+    )
+  }, [stockBalancesQuery.data])
 
   const [series, setSeries] = React.useState<string>(seriesOptions[0])
   const [voucherNoPreview, setVoucherNoPreview] = React.useState('Auto')
@@ -763,35 +782,26 @@ function VoucherEntryForm({
   function getBatchRecordsForItem(itemId: string) {
     const primary = items.find((entry) => entry.id === itemId)
     if (!primary) return []
-    const matchingItems = items.filter(
-      (entry) =>
-        entry.id === primary.id ||
-        entry.name.toLowerCase() === primary.name.toLowerCase(),
+    const parsed = parseItemBatches(
+      primary,
+      stockQtyByItemId.get(primary.id) ?? '0',
     )
-    return matchingItems.map((entry) => {
-      const batchNo = entry.alternateUnit.trim() || 'Default'
-      const mfg = entry.manufactureDate ?? ''
-      const exp = entry.expiryDate ?? ''
-      const textDisc =
-        entry.discountPercent && Number(entry.discountPercent) > 0
-          ? entry.discountPercent
-          : '0'
-      const retailDisc =
-        entry.saleRateDiscount && Number(entry.saleRateDiscount) > 0
-          ? entry.saleRateDiscount
-          : '0'
-      return {
-        value: `${entry.id}::${batchNo}`,
-        batchNo,
-        item: entry,
-        manufactureDate: mfg,
-        expiryDate: exp,
-        mrp: entry.mrp,
-        saleRate: entry.saleRate,
-        textDiscountPercent: textDisc,
-        retailDiscountPercent: retailDisc,
-      }
-    })
+    const named = parsed.filter(
+      (entry) => entry.batchNo.toLowerCase() !== 'default',
+    )
+    const visible = named.length > 0 ? named : parsed
+    return visible.map((batch) => ({
+      value: `${primary.id}::${batch.batchNo}`,
+      batchNo: batch.batchNo,
+      item: primary,
+      manufactureDate: batch.manufactureDate,
+      expiryDate: batch.expiryDate,
+      mrp: batch.mrp,
+      saleRate: batch.saleRate,
+      textDiscountPercent: batch.textDiscountPercent,
+      retailDiscountPercent: batch.retailDiscountPercent,
+      stockQty: batch.stockQty,
+    }))
   }
 
   function selectBatch(key: string, line: VoucherLineDraft, batchValue: string) {
@@ -1066,6 +1076,57 @@ function VoucherEntryForm({
           })
         }
         setVoucherNoPreview(invoice.invoiceNumber)
+        const linesByItemId = new Map<string, typeof filledLines>()
+        for (const line of filledLines) {
+          if (!line.batchNo) continue
+          const group = linesByItemId.get(line.itemId) ?? []
+          group.push(line)
+          linesByItemId.set(line.itemId, group)
+        }
+        await Promise.all(
+          Array.from(linesByItemId.entries()).map(async ([id, itemLines]) => {
+            const matched = items.find((entry) => entry.id === id)
+            if (!matched) return
+            let nextBatches = parseItemBatches(
+              matched,
+              stockQtyByItemId.get(matched.id) ?? '0',
+            )
+            for (const line of itemLines) {
+              const soldQty =
+                Number(line.quantity || 0) + Number(line.freeQuantity || 0)
+              nextBatches = deductSaleBatch(
+                nextBatches,
+                line.batchNo ?? '',
+                String(soldQty),
+              )
+            }
+            await updateItem.mutateAsync({
+              companyId,
+              itemId: matched.id,
+              name: matched.name,
+              alias: matched.alias,
+              barcode: matched.barcode ?? '',
+              itemGroup: matched.itemGroup,
+              hsnCode: matched.hsnCode,
+              gstRate: matched.gstRate,
+              baseUnit: matched.baseUnit,
+              alternateUnit: serializeItemBatches(nextBatches),
+              conversionFactor: matched.conversionFactor,
+              mrp: matched.mrp,
+              reorderLevel: matched.reorderLevel,
+              manufactureDate: matched.manufactureDate ?? '',
+              expiryDate: matched.expiryDate ?? '',
+              discountPercent: matched.discountPercent ?? '0',
+              saleRateDiscount: matched.saleRateDiscount ?? '0.00',
+              purchaseRate: matched.purchaseRate,
+              saleRate: matched.saleRate,
+              tracksInventory: matched.tracksInventory,
+            })
+          }),
+        )
+        await queryClient.invalidateQueries({
+          queryKey: trpc.inventory.listItems.queryKey({ companyId }),
+        })
         await queryClient.invalidateQueries({
           queryKey: trpc.sales.list.pathKey(),
         })
@@ -1163,19 +1224,45 @@ function VoucherEntryForm({
           })
           setAttachmentFile(null)
         }
+        const linesByItemId = new Map<string, typeof filledLines>()
+        for (const line of filledLines) {
+          const group = linesByItemId.get(line.itemId) ?? []
+          group.push(line)
+          linesByItemId.set(line.itemId, group)
+        }
         await Promise.all(
-          filledLines.map(async (line) => {
-            const matched = items.find((entry) => entry.id === line.itemId)
+          Array.from(linesByItemId.entries()).map(async ([id, itemLines]) => {
+            const matched = items.find((entry) => entry.id === id)
             if (!matched) return
-            const nextMrp = line.mrp?.trim() || matched.mrp || '0.00'
-            const nextTextDisc = line.textDiscountPercent?.trim() || '0'
+            let nextBatches = parseItemBatches(
+              matched,
+              stockQtyByItemId.get(matched.id) ?? '0',
+            )
+            let latest = itemLines[itemLines.length - 1]
+            for (const line of itemLines) {
+              latest = line
+              const addedQty =
+                Number(line.quantity || 0) + Number(line.freeQuantity || 0)
+              nextBatches = upsertPurchaseBatch(nextBatches, {
+                batchNo: line.batchNo?.trim() || 'Default',
+                manufactureDate: line.manufactureDate?.trim() ?? '',
+                expiryDate: line.expiryDate?.trim() ?? '',
+                mrp: line.mrp?.trim() || matched.mrp || '0.00',
+                saleRate: matched.saleRate,
+                textDiscountPercent: line.textDiscountPercent?.trim() || '0',
+                retailDiscountPercent:
+                  line.retailDiscountPercent?.trim() || '0',
+                stockQty: String(addedQty),
+              })
+            }
+            const nextMrp = latest.mrp?.trim() || matched.mrp || '0.00'
+            const nextTextDisc = latest.textDiscountPercent?.trim() || '0'
             const nextRetailDisc =
-              line.retailDiscountPercent?.trim() || '0.00'
-            const nextBatch = line.batchNo?.trim() ?? matched.alternateUnit
+              latest.retailDiscountPercent?.trim() || '0.00'
             const nextMfg =
-              line.manufactureDate?.trim() ?? matched.manufactureDate ?? ''
+              latest.manufactureDate?.trim() ?? matched.manufactureDate ?? ''
             const nextExp =
-              line.expiryDate?.trim() ?? matched.expiryDate ?? ''
+              latest.expiryDate?.trim() ?? matched.expiryDate ?? ''
             await updateItem.mutateAsync({
               companyId,
               itemId: matched.id,
@@ -1186,7 +1273,7 @@ function VoucherEntryForm({
               hsnCode: matched.hsnCode,
               gstRate: matched.gstRate,
               baseUnit: matched.baseUnit,
-              alternateUnit: nextBatch,
+              alternateUnit: serializeItemBatches(nextBatches),
               conversionFactor: matched.conversionFactor,
               mrp: nextMrp,
               reorderLevel: matched.reorderLevel,
@@ -1194,7 +1281,7 @@ function VoucherEntryForm({
               expiryDate: nextExp,
               discountPercent: nextTextDisc,
               saleRateDiscount: nextRetailDisc,
-              purchaseRate: line.rate || matched.purchaseRate,
+              purchaseRate: latest.rate || matched.purchaseRate,
               saleRate: matched.saleRate,
               tracksInventory: matched.tracksInventory,
             })
@@ -1707,7 +1794,7 @@ function VoucherEntryForm({
                             options={getBatchRecordsForItem(line.itemId).map(
                               (batch) => ({
                                 value: batch.value,
-                                label: batch.batchNo,
+                                label: `${batch.batchNo} - ${batch.stockQty} ${batch.item.baseUnit}`,
                                 keywords: `${batch.batchNo} ${batch.manufactureDate} ${batch.expiryDate}`,
                                 description: `MFG: ${batch.manufactureDate || '—'} · EXP: ${batch.expiryDate || '—'} · MRP: ${formatInr(batch.mrp)} · Text disc: ${batch.textDiscountPercent}% · Retail disc: ${batch.retailDiscountPercent}%`,
                               }),
