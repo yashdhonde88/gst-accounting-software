@@ -391,7 +391,7 @@ function VoucherEntryForm({
             const next = current.filter((line) => line.key !== lineKey)
             return next.length === 0
               ? createEmptyVoucherLines(1, godown)
-              : next
+              : ensureTrailingEmptyRows(next)
           })
         }
       }
@@ -663,9 +663,17 @@ function VoucherEntryForm({
     { reverseCharge: billIsReverseCharge },
   )
 
+  function ensureTrailingEmptyRows(next: Array<VoucherLineDraft>) {
+    return next.length === 0 ? [emptyVoucherLine(godown)] : next
+  }
+
   function updateLine(key: string, patch: Partial<VoucherLineDraft>) {
     setLines((current) =>
-      current.map((line) => (line.key === key ? { ...line, ...patch } : line)),
+      ensureTrailingEmptyRows(
+        current.map((line) =>
+          line.key === key ? { ...line, ...patch } : line,
+        ),
+      ),
     )
   }
 
@@ -893,7 +901,9 @@ function VoucherEntryForm({
       toast.error(`No item has barcode ${code.trim()}.`)
       return false
     }
-    setLines((current) => addScannedItem(current, itemLineFields(item)))
+    setLines((current) =>
+      ensureTrailingEmptyRows(addScannedItem(current, itemLineFields(item))),
+    )
     return true
   }
 
@@ -932,7 +942,7 @@ function VoucherEntryForm({
       const next = current.filter((line) => line.key !== key)
       return next.length === 0
         ? createEmptyVoucherLines(1, godown)
-        : next
+        : ensureTrailingEmptyRows(next)
     })
   }
 
@@ -2175,33 +2185,33 @@ function VoucherEntryForm({
                         </>
                       ) : null}
                       <TableCell data-voucher-col="actions">
-                        <div className="flex items-center justify-center gap-0.5">
-                          <Button
-                            onClick={addLine}
-                            size="icon-sm"
-                            title="Add row"
-                            type="button"
-                            variant="ghost"
-                          >
-                            <PlusIcon />
-                            <span className="sr-only">Add row</span>
-                          </Button>
-                          <Button
-                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                            onClick={() => removeLine(line.key)}
-                            size="icon-sm"
-                            title="Remove row"
-                            type="button"
-                            variant="ghost"
-                          >
-                            <Trash2Icon />
-                            <span className="sr-only">Remove row</span>
-                          </Button>
-                        </div>
+                        <Button
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          onClick={() => removeLine(line.key)}
+                          size="icon-sm"
+                          type="button"
+                          variant="ghost"
+                        >
+                          <Trash2Icon />
+                          <span className="sr-only">Remove row</span>
+                        </Button>
                       </TableCell>
                     </TableRow>
                     )
                   })}
+                  <TableRow className="hover:bg-muted/40">
+                    <TableCell colSpan={(isSales ? 11 : 14) + (showsGst ? 1 : 0)}>
+                      <Button
+                        className="h-9 w-full justify-start gap-2 rounded-none px-3 text-xs font-medium text-muted-foreground hover:text-foreground"
+                        onClick={addLine}
+                        type="button"
+                        variant="ghost"
+                      >
+                        <PlusIcon className="size-3.5" data-icon="inline-start" />
+                        Add new item
+                      </Button>
+                    </TableCell>
+                  </TableRow>
                 </TableBody>
                 <TableFooter>
                   <TableRow className="font-medium">
