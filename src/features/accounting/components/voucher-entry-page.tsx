@@ -1512,7 +1512,7 @@ function VoucherEntryForm({
                 </div>
               </div>
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[12rem_14rem_minmax(0,1fr)] lg:items-start">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[11rem_13rem_minmax(0,1fr)_12rem] lg:items-start">
                 <div className="flex flex-col gap-1.5">
                   <Label
                     className="text-xs font-normal text-muted-foreground"
@@ -1576,6 +1576,34 @@ function VoucherEntryForm({
                       {showsGst ? <SupplyRegionBadge region={region} /> : null}
                     </div>
                   ) : null}
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs text-muted-foreground">Godown</span>
+                  <Select
+                    onValueChange={(nextGodown) => {
+                      setGodown(nextGodown)
+                      setLines((current) =>
+                        current.map((line) => ({
+                          ...line,
+                          godownName: nextGodown,
+                        })),
+                      )
+                    }}
+                    value={godown}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Select godown" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {godownNames.map((entry) => (
+                          <SelectItem key={entry} value={entry}>
+                            {entry}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
             )}

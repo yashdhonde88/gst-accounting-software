@@ -12,7 +12,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '#/components/ui/dialog.tsx'
-import { Checkbox } from '#/components/ui/checkbox.tsx'
 import { Input } from '#/components/ui/input.tsx'
 import { Label } from '#/components/ui/label.tsx'
 import {
@@ -53,7 +52,6 @@ const emptyForm = {
   manufactureDate: '',
   expiryDate: '',
   reorderLevel: '',
-  openingGodowns: [] as Array<string>,
   tracksInventory: 'yes',
 }
 
@@ -128,20 +126,14 @@ export function CreateItemDialog({
 }: CreateItemDialogProps) {
   const trpc = useTRPC()
   const queryClient = useQueryClient()
-  const { companyId, isReady, error: workspaceError, godowns } = useWorkspace()
-  const godownNames = godowns.map((entry) => entry.name)
+  const { companyId, isReady, error: workspaceError } = useWorkspace()
 
   const [internalOpen, setInternalOpen] = React.useState(false)
   const open = controlledOpen ?? internalOpen
   const setOpen = controlledOnOpenChange ?? setInternalOpen
 
   const [form, setForm] = React.useState(() =>
-    item
-      ? formFromItem(item)
-      : {
-          ...emptyForm,
-          openingGodowns: godownNames[0] ? [godownNames[0]] : [],
-        },
+    item ? formFromItem(item) : emptyForm,
   )
   const [formError, setFormError] = React.useState<string | null>(null)
 
@@ -155,26 +147,8 @@ export function CreateItemDialog({
     setForm((current) => ({ ...current, [field]: value }))
   }
 
-  function toggleOpeningGodown(godownName: string, checked: boolean) {
-    setForm((current) => ({
-      ...current,
-      openingGodowns: checked
-        ? current.openingGodowns.includes(godownName)
-          ? current.openingGodowns
-          : [...current.openingGodowns, godownName]
-        : current.openingGodowns.filter((entry) => entry !== godownName),
-    }))
-  }
-
   function resetForm() {
-    setForm(
-      item
-        ? formFromItem(item)
-        : {
-            ...emptyForm,
-            openingGodowns: godownNames[0] ? [godownNames[0]] : [],
-          },
-    )
+    setForm(item ? formFromItem(item) : emptyForm)
     setFormError(null)
   }
 
@@ -406,48 +380,6 @@ export function CreateItemDialog({
               </SelectContent>
             </Select>
           </div>
-          {item ? null : (
-            <div className="flex flex-col gap-1.5 sm:col-span-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium">Opening godown</span>
-                  {form.openingGodowns.length > 0 ? (
-                    <span className="text-xs text-muted-foreground">
-                      {form.openingGodowns.length} selected
-                    </span>
-                  ) : null}
-                </div>
-                {godownNames.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">
-                    No godowns configured.
-                  </p>
-                ) : (
-                  <div className="grid gap-2 rounded-md border border-border p-3 sm:grid-cols-2">
-                    {godownNames.map((godown, index) => {
-                      const checkboxId = `item-opening-godown-${index}`
-                      const checked = form.openingGodowns.includes(godown)
-                      return (
-                        <div className="flex items-center gap-2" key={godown}>
-                          <Checkbox
-                            checked={checked}
-                            disabled={form.tracksInventory !== 'yes'}
-                            id={checkboxId}
-                            onCheckedChange={(nextChecked) =>
-                              toggleOpeningGodown(godown, nextChecked === true)
-                            }
-                          />
-                          <Label
-                            className="cursor-pointer text-sm font-normal"
-                            htmlFor={checkboxId}
-                          >
-                            {godown}
-                          </Label>
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
-              </div>
-          )}
         </div>
         {formError ? (
           <p className="text-sm text-destructive">{formError}</p>
