@@ -218,6 +218,7 @@ function VoucherEntryForm({
   const askForProductUpdates = useProductUpdatesPrompt()
   const postPurchase = useMutation(trpc.purchases.postBill.mutationOptions())
   const updateItem = useMutation(trpc.inventory.updateItem.mutationOptions())
+  const createParty = useMutation(trpc.parties.create.mutationOptions())
   const markDocumentConverted = useMutation(
     trpc.salesDocuments.markConverted.mutationOptions(),
   )
@@ -952,7 +953,8 @@ function VoucherEntryForm({
       reportSaveError('Workspace is still loading. Try again in a moment.')
       return
     }
-    if (!party) {
+    const cashSaleWithoutParty = isSales && paymentMode === 'cash' && !party
+    if (!party && !cashSaleWithoutParty) {
       reportSaveError(
         isSales
           ? 'Select a customer or add one from the lookup.'
@@ -996,7 +998,7 @@ function VoucherEntryForm({
     const resolvedPlaceOfSupply = resolvePlaceOfSupply({
       region,
       selectedPlaceOfSupply: placeOfSupply,
-      partyStateCode: party.stateCode,
+      partyStateCode: party?.stateCode ?? companyStateCode,
       companyStateCode,
     })
     if (!isValidStateCode(resolvedPlaceOfSupply)) {
@@ -1053,6 +1055,30 @@ function VoucherEntryForm({
           )
           return
         }
+        let activeParty = party
+        if (!activeParty) {
+          const existingCash = parties.find(
+            (entry) => entry.name.toLowerCase() === 'cash customer',
+          )
+          if (existingCash) {
+            activeParty = existingCash
+          } else {
+            activeParty = await createParty.mutateAsync({
+              companyId,
+              name: 'Cash Customer',
+              partyType: 'customer',
+              gstin: null,
+              stateCode: companyStateCode,
+              creditLimit: null,
+              paymentTermsDays: 0,
+              receivableAccountId,
+              payableAccountId: null,
+            })
+            await queryClient.invalidateQueries({
+              queryKey: trpc.parties.list.queryKey({ companyId }),
+            })
+          }
+        }
         const invoice = await postSales.mutateAsync({
           companyId,
           companyStateCode,
@@ -1061,7 +1087,7 @@ function VoucherEntryForm({
           companyAddressLine2: company.addressLine2,
           companyCity: company.city,
           companyPincode: company.pincode,
-          customerId: party.id,
+          customerId: activeParty.id,
           customerStateCode: gstPartyState,
           placeOfSupply: resolvedPlaceOfSupply,
           financialYearId: activeFinancialYearId ?? undefined,
@@ -1432,7 +1458,7 @@ function VoucherEntryForm({
         <div className="flex flex-col gap-4">
           <section className="flex flex-col gap-4">
             {isSales ? (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[8rem_11rem_minmax(0,1fr)_9rem_11rem] lg:items-start">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[8rem_11rem_9rem_minmax(0,1fr)_11rem] lg:items-start">
                 <div className="flex flex-col gap-1.5">
                   <Label
                     className="text-xs font-normal text-muted-foreground"
@@ -1461,48 +1487,6 @@ function VoucherEntryForm({
                     value={voucherDate}
                   />
                 </div>
-                <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2 lg:col-span-1">
-                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                    <span>Customer name</span>
-                    {customerClosingBalance ? (
-                      <span className="font-mono font-medium text-foreground">
-                        ({formatInr(customerClosingBalance.amount)}{' '}
-                        {customerClosingBalance.side.toLowerCase()})
-                      </span>
-                    ) : null}
-                  </div>
-                  <MasterLookup
-                    createAction={{
-                      label: 'Add new customer…',
-                      onSelect: () => setPartyCreateOpen(true),
-                    }}
-                    emptyText="No contacts yet."
-                    cellId="party"
-                    onPicked={() => focusVoucherCell('0-item')}
-                    onValueChange={selectParty}
-                    options={partyOptions}
-                    placeholder="Select customer"
-                    searchPlaceholder="Search name / GSTIN"
-                    title="Customer lookup"
-                    value={partyId}
-                  />
-                  {party ? (
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
-                      {party.gstin ? (
-                        <span className="break-all font-mono">
-                          {party.gstin}
-                        </span>
-                      ) : (
-                        <span>Unregistered</span>
-                      )}
-                      <span aria-hidden="true">·</span>
-                      <span className="break-words">
-                        {stateLabel(placeOfSupply)}
-                      </span>
-                      {showsGst ? <SupplyRegionBadge region={region} /> : null}
-                    </div>
-                  ) : null}
-                </div>
                 <div className="flex flex-col gap-1.5">
                   <span className="text-xs text-muted-foreground">Payment</span>
                   <Select
@@ -1523,6 +1507,55 @@ function VoucherEntryForm({
                       </SelectGroup>
                     </SelectContent>
                   </Select>
+                </div>
+                <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2 lg:col-span-1">
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                    <span>Customer name</span>
+                    {paymentMode === 'cash' && !party ? (
+                      <span>(optional for cash)</span>
+                    ) : null}
+                    {customerClosingBalance ? (
+                      <span className="font-mono font-medium text-foreground">
+                        ({formatInr(customerClosingBalance.amount)}{' '}
+                        {customerClosingBalance.side.toLowerCase()})
+                      </span>
+                    ) : null}
+                  </div>
+                  <MasterLookup
+                    createAction={{
+                      label: 'Add new customer…',
+                      onSelect: () => setPartyCreateOpen(true),
+                    }}
+                    emptyText="No contacts yet."
+                    cellId="party"
+                    onPicked={() => focusVoucherCell('0-item')}
+                    onValueChange={selectParty}
+                    options={partyOptions}
+                    placeholder={
+                      paymentMode === 'cash'
+                        ? 'Select customer (optional)'
+                        : 'Select customer'
+                    }
+                    searchPlaceholder="Search name / GSTIN"
+                    title="Customer lookup"
+                    value={partyId}
+                  />
+                  {party ? (
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+                      {party.gstin ? (
+                        <span className="break-all font-mono">
+                          {party.gstin}
+                        </span>
+                      ) : (
+                        <span>Unregistered</span>
+                      )}
+                      <span aria-hidden="true">·</span>
+                      <span className="break-words">
+                        {stateLabel(placeOfSupply)}
+                      </span>
+                      {showsGst ? <SupplyRegionBadge region={region} /> : null}
+                    </div>
+                  ) : null}
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <span className="text-xs text-muted-foreground">
