@@ -14,6 +14,7 @@ describe('item batches', () => {
         alternateUnit: 'B-101',
         manufactureDate: '2026-01-01',
         expiryDate: '2027-01-01',
+        purchaseRate: '90.00',
         mrp: '120.00',
         saleRate: '100.00',
         discountPercent: '5',
@@ -27,6 +28,7 @@ describe('item batches', () => {
         batchNo: 'B-101',
         manufactureDate: '2026-01-01',
         expiryDate: '2027-01-01',
+        purchaseRate: '90.00',
         mrp: '120.00',
         saleRate: '100.00',
         textDiscountPercent: '5',
@@ -72,11 +74,17 @@ describe('item batches', () => {
       alternateUnit: serializeItemBatches(afterSale),
       manufactureDate: '',
       expiryDate: '',
+      purchaseRate: '0.00',
       mrp: '0.00',
       saleRate: '0.00',
       discountPercent: '0',
       saleRateDiscount: '0.00',
     })
-    expect(roundTripped).toEqual(afterSale)
+    expect(roundTripped).toEqual(
+      afterSale.map((entry) => ({
+        ...entry,
+        purchaseRate: entry.purchaseRate ?? '0.00',
+      })),
+    )
   })
 })

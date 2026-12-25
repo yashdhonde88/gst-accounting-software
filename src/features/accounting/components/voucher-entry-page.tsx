@@ -796,6 +796,7 @@ function VoucherEntryForm({
       item: primary,
       manufactureDate: batch.manufactureDate,
       expiryDate: batch.expiryDate,
+      purchaseRate: batch.purchaseRate ?? primary.purchaseRate,
       mrp: batch.mrp,
       saleRate: batch.saleRate,
       textDiscountPercent: batch.textDiscountPercent,
@@ -1247,6 +1248,7 @@ function VoucherEntryForm({
                 batchNo: line.batchNo?.trim() || 'Default',
                 manufactureDate: line.manufactureDate?.trim() ?? '',
                 expiryDate: line.expiryDate?.trim() ?? '',
+                purchaseRate: line.rate.trim() || matched.purchaseRate || '0.00',
                 mrp: line.mrp?.trim() || matched.mrp || '0.00',
                 saleRate: matched.saleRate,
                 textDiscountPercent: line.textDiscountPercent?.trim() || '0',
@@ -1796,7 +1798,7 @@ function VoucherEntryForm({
                                 value: batch.value,
                                 label: `${batch.batchNo} - ${batch.stockQty} ${batch.item.baseUnit}`,
                                 keywords: `${batch.batchNo} ${batch.manufactureDate} ${batch.expiryDate}`,
-                                description: `MFG: ${batch.manufactureDate || '—'} · EXP: ${batch.expiryDate || '—'} · MRP: ${formatInr(batch.mrp)} · Text disc: ${batch.textDiscountPercent}% · Retail disc: ${batch.retailDiscountPercent}%`,
+                                description: `MFG: ${batch.manufactureDate || '—'} · EXP: ${batch.expiryDate || '—'} · Purchase: ${formatInr(batch.purchaseRate)} · MRP: ${formatInr(batch.mrp)} · Text disc: ${batch.textDiscountPercent}% · Retail disc: ${batch.retailDiscountPercent}%`,
                               }),
                             )}
                             placeholder="Select batch"

@@ -6,6 +6,7 @@ export type ItemBatchRecord = {
   batchNo: string
   manufactureDate: string
   expiryDate: string
+  purchaseRate?: string
   mrp: string
   saleRate: string
   textDiscountPercent: string
@@ -29,6 +30,7 @@ export function parseItemBatches(
     | 'alternateUnit'
     | 'manufactureDate'
     | 'expiryDate'
+    | 'purchaseRate'
     | 'mrp'
     | 'saleRate'
     | 'discountPercent'
@@ -50,6 +52,8 @@ export function parseItemBatches(
             batchNo: String(entry.batchNo ?? '').trim() || 'Default',
             manufactureDate: String(entry.manufactureDate ?? '').trim(),
             expiryDate: String(entry.expiryDate ?? '').trim(),
+            purchaseRate:
+              String(entry.purchaseRate ?? item.purchaseRate).trim() || '0.00',
             mrp: String(entry.mrp ?? item.mrp).trim() || '0.00',
             saleRate: String(entry.saleRate ?? item.saleRate).trim() || '0.00',
             textDiscountPercent: cleanPercent(
@@ -76,6 +80,7 @@ export function parseItemBatches(
       batchNo: raw || 'Default',
       manufactureDate: item.manufactureDate ?? '',
       expiryDate: item.expiryDate ?? '',
+      purchaseRate: item.purchaseRate || '0.00',
       mrp: item.mrp || '0.00',
       saleRate: item.saleRate || '0.00',
       textDiscountPercent: cleanPercent(item.discountPercent),
@@ -94,13 +99,23 @@ export function upsertPurchaseBatch(
   incoming: ItemBatchRecord,
 ): Array<ItemBatchRecord> {
   const normalizedBatchNo = incoming.batchNo.trim() || 'Default'
-  const index = existing.findIndex(
+  const cleanedExisting =
+    normalizedBatchNo.toLowerCase() !== 'default'
+      ? existing.filter(
+          (entry) =>
+            !(
+              entry.batchNo.toLowerCase() === 'default' &&
+              Number(entry.stockQty || 0) === 0
+            ),
+        )
+      : existing
+  const index = cleanedExisting.findIndex(
     (entry) => entry.batchNo.toLowerCase() === normalizedBatchNo.toLowerCase(),
   )
   const addedQty = new Decimal(incoming.stockQty || '0')
   if (index === -1) {
     return [
-      ...existing,
+      ...cleanedExisting,
       {
         ...incoming,
         batchNo: normalizedBatchNo,
@@ -108,7 +123,7 @@ export function upsertPurchaseBatch(
       },
     ]
   }
-  return existing.map((entry, idx) => {
+  return cleanedExisting.map((entry, idx) => {
     if (idx !== index) return entry
     const currentQty = new Decimal(entry.stockQty || '0')
     return {
@@ -116,6 +131,10 @@ export function upsertPurchaseBatch(
       batchNo: normalizedBatchNo,
       manufactureDate: incoming.manufactureDate || entry.manufactureDate,
       expiryDate: incoming.expiryDate || entry.expiryDate,
+      purchaseRate:
+        Number(incoming.purchaseRate ?? 0) > 0
+          ? incoming.purchaseRate
+          : entry.purchaseRate,
       mrp: Number(incoming.mrp) > 0 ? incoming.mrp : entry.mrp,
       saleRate: Number(incoming.saleRate) > 0 ? incoming.saleRate : entry.saleRate,
       textDiscountPercent: incoming.textDiscountPercent,
