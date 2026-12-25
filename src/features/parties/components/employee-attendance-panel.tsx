@@ -256,11 +256,12 @@ export function EmployeeAttendancePanel() {
                 {counts.half_day} · Leave {counts.leave}
               </CardDescription>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2 sm:mr-2">
               <Label className="text-xs text-muted-foreground" htmlFor="att-date">
                 Date
               </Label>
               <DatePicker
+                className="w-40"
                 id="att-date"
                 onChange={setDate}
                 required
