@@ -61,10 +61,7 @@ import { EWayBillDialog } from '#/features/eway-bill/components/eway-bill-dialog
 import type { EWayBillTarget } from '#/features/eway-bill/components/eway-bill-dialog.tsx'
 import type { RepeatInvoiceTarget } from '#/features/sales/components/repeat-invoice-dialog.tsx'
 import { formatInr } from '#/lib/format-inr.ts'
-import {
-  eWayBillStatusBadgeIntent,
-  invoiceStatusBadgeIntent,
-} from '#/lib/badge-intent.ts'
+import { eWayBillStatusBadgeIntent } from '#/lib/badge-intent.ts'
 import { useTRPC } from '#/integrations/trpc/react.ts'
 
 export function SalesPanel({
@@ -215,7 +212,6 @@ export function SalesPanel({
               <TableHead className="text-right">Taxable</TableHead>
               <TableHead className="text-right">Tax</TableHead>
               <TableHead className="text-right">Total</TableHead>
-              <TableHead>Status</TableHead>
               <TableHead />
             </TableRow>
           </TableHeader>
@@ -224,7 +220,7 @@ export function SalesPanel({
               <TableRow>
                 <TableCell
                   className="py-10 text-center text-muted-foreground"
-                  colSpan={8}
+                  colSpan={7}
                 >
                   Loading sales…
                 </TableCell>
@@ -233,7 +229,7 @@ export function SalesPanel({
               <TableRow>
                 <TableCell
                   className="py-10 text-center text-muted-foreground"
-                  colSpan={8}
+                  colSpan={7}
                 >
                   No sales invoices yet.
                 </TableCell>
@@ -263,18 +259,6 @@ export function SalesPanel({
                     </TableCell>
                     <TableCell className="text-right font-medium text-money-in">
                       {formatInr(row.totalAmount)}
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={invoiceStatusBadgeIntent({
-                          cancelled: row.status === 'cancelled',
-                          paymentStatus: row.paymentStatus,
-                        })}
-                      >
-                        {row.status === 'cancelled'
-                          ? 'Cancelled'
-                          : row.paymentStatus}
-                      </Badge>
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1">
