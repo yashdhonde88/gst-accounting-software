@@ -707,28 +707,8 @@ export function AccountsPage() {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="acc-mode">Mode</Label>
-              <Select
-                onValueChange={(value) =>
-                  setMode(value as PaymentVoucherKind)
-                }
-                value={mode}
-              >
-                <SelectTrigger className="w-full" id="acc-mode">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value="receipt">Receive</SelectItem>
-                    <SelectItem value="payment">Payment</SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="acc-type">
-                Type{' '}
+              <Label htmlFor="acc-mode">
+                Mode{' '}
                 {typeChoice === 'auto' ? (
                   <span className="font-normal text-muted-foreground">
                     ({TYPE_LABELS[resolvedType]})
@@ -741,7 +721,7 @@ export function AccountsPage() {
                 }
                 value={typeChoice}
               >
-                <SelectTrigger className="w-full" id="acc-type">
+                <SelectTrigger className="w-full" id="acc-mode">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -752,6 +732,26 @@ export function AccountsPage() {
                     <SelectItem value="cash">Cash</SelectItem>
                     <SelectItem value="bank">Bank</SelectItem>
                     <SelectItem value="upi">UPI</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="acc-type">Type</Label>
+              <Select
+                onValueChange={(value) =>
+                  setMode(value as PaymentVoucherKind)
+                }
+                value={mode}
+              >
+                <SelectTrigger className="w-full" id="acc-type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="receipt">Receive</SelectItem>
+                    <SelectItem value="payment">Payment</SelectItem>
                   </SelectGroup>
                 </SelectContent>
               </Select>
@@ -855,6 +855,7 @@ export function AccountsPage() {
                     </TableCell>
                     <TableCell>{formatIndianDate(row.date)}</TableCell>
                     <TableCell className="font-medium">{row.name}</TableCell>
+                    <TableCell>{row.typeLabel}</TableCell>
                     <TableCell>
                       <Badge
                         variant={row.kind === 'receipt' ? 'success' : 'warning'}
@@ -862,7 +863,6 @@ export function AccountsPage() {
                         {row.kind === 'receipt' ? 'Receive' : 'Payment'}
                       </Badge>
                     </TableCell>
-                    <TableCell>{row.typeLabel}</TableCell>
                     <TableCell className="text-right font-mono tabular-nums">
                       {formatInr(row.amount)}
                     </TableCell>
