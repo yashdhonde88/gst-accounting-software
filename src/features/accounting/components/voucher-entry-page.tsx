@@ -402,11 +402,11 @@ function VoucherEntryForm({
   }, [lines])
 
   React.useEffect(() => {
-    if (!partyId && parties[0]) {
+    if (!isSales && !partyId && parties[0]) {
       setPartyId(parties[0].id)
       applyPartySupply(parties[0].stateCode)
     }
-  }, [parties, partyId, companyState])
+  }, [isSales, parties, partyId, companyState])
 
   React.useEffect(() => {
     if (!isValidStateCode(placeOfSupply)) {
