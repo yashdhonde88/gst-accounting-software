@@ -25,6 +25,7 @@ import { Route as SignupRouteImport } from './routes/signup'
 import { Route as AlternativesCompetitorRouteImport } from './routes/alternatives/$competitor'
 import { Route as AppAccountsRouteImport } from './routes/app/accounts'
 import { Route as AppAssistantRouteImport } from './routes/app/assistant'
+import { Route as AppAttendanceRouteImport } from './routes/app/attendance'
 import { Route as AppBankReconciliationRouteImport } from './routes/app/bank-reconciliation'
 import { Route as AppDashboardRouteImport } from './routes/app/dashboard'
 import { Route as AppExpensesRouteImport } from './routes/app/expenses'
@@ -161,6 +162,11 @@ const AppAccountsRoute = AppAccountsRouteImport.update({
 const AppAssistantRoute = AppAssistantRouteImport.update({
   id: '/assistant',
   path: '/assistant',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAttendanceRoute = AppAttendanceRouteImport.update({
+  id: '/attendance',
+  path: '/attendance',
   getParentRoute: () => AppRoute,
 } as any)
 const AppBankReconciliationRoute = AppBankReconciliationRouteImport.update({
@@ -474,6 +480,7 @@ export interface FileRoutesByFullPath {
   '/alternatives/$competitor': typeof AlternativesCompetitorRoute
   '/app/accounts': typeof AppAccountsRoute
   '/app/assistant': typeof AppAssistantRoute
+  '/app/attendance': typeof AppAttendanceRoute
   '/app/bank-reconciliation': typeof AppBankReconciliationRoute
   '/app/dashboard': typeof AppDashboardRoute
   '/app/expenses': typeof AppExpensesRoute
@@ -549,6 +556,7 @@ export interface FileRoutesByTo {
   '/alternatives/$competitor': typeof AlternativesCompetitorRoute
   '/app/accounts': typeof AppAccountsRoute
   '/app/assistant': typeof AppAssistantRoute
+  '/app/attendance': typeof AppAttendanceRoute
   '/app/bank-reconciliation': typeof AppBankReconciliationRoute
   '/app/dashboard': typeof AppDashboardRoute
   '/app/expenses': typeof AppExpensesRoute
@@ -623,6 +631,7 @@ export interface FileRoutesById {
   '/alternatives/$competitor': typeof AlternativesCompetitorRoute
   '/app/accounts': typeof AppAccountsRoute
   '/app/assistant': typeof AppAssistantRoute
+  '/app/attendance': typeof AppAttendanceRoute
   '/app/bank-reconciliation': typeof AppBankReconciliationRoute
   '/app/dashboard': typeof AppDashboardRoute
   '/app/expenses': typeof AppExpensesRoute
@@ -700,6 +709,7 @@ export interface FileRouteTypes {
     | '/alternatives/$competitor'
     | '/app/accounts'
     | '/app/assistant'
+    | '/app/attendance'
     | '/app/bank-reconciliation'
     | '/app/dashboard'
     | '/app/expenses'
@@ -775,6 +785,7 @@ export interface FileRouteTypes {
     | '/alternatives/$competitor'
     | '/app/accounts'
     | '/app/assistant'
+    | '/app/attendance'
     | '/app/bank-reconciliation'
     | '/app/dashboard'
     | '/app/expenses'
@@ -848,6 +859,7 @@ export interface FileRouteTypes {
     | '/alternatives/$competitor'
     | '/app/accounts'
     | '/app/assistant'
+    | '/app/attendance'
     | '/app/bank-reconciliation'
     | '/app/dashboard'
     | '/app/expenses'
@@ -1060,6 +1072,13 @@ declare module '@tanstack/react-router' {
       path: '/assistant'
       fullPath: '/app/assistant'
       preLoaderRoute: typeof AppAssistantRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/attendance': {
+      id: '/app/attendance'
+      path: '/attendance'
+      fullPath: '/app/attendance'
+      preLoaderRoute: typeof AppAttendanceRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/bank-reconciliation': {
@@ -1503,6 +1522,7 @@ const AppSalesRouteWithChildren = AppSalesRoute._addFileChildren(
 interface AppRouteChildren {
   AppAccountsRoute: typeof AppAccountsRoute
   AppAssistantRoute: typeof AppAssistantRoute
+  AppAttendanceRoute: typeof AppAttendanceRoute
   AppBankReconciliationRoute: typeof AppBankReconciliationRoute
   AppDashboardRoute: typeof AppDashboardRoute
   AppExpensesRoute: typeof AppExpensesRoute
@@ -1532,6 +1552,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppAccountsRoute: AppAccountsRoute,
   AppAssistantRoute: AppAssistantRoute,
+  AppAttendanceRoute: AppAttendanceRoute,
   AppBankReconciliationRoute: AppBankReconciliationRoute,
   AppDashboardRoute: AppDashboardRoute,
   AppExpensesRoute: AppExpensesRoute,

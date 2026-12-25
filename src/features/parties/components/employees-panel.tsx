@@ -70,20 +70,26 @@ const emptyEmployeeForm: EmployeeFormState = {
 function parseEmployeeMeta(raw: string): {
   role: string
   password: string
+  attendance: Record<string, { status: string; note: string }>
 } {
   const trimmed = raw.trim()
   if (trimmed.startsWith('{')) {
     try {
       const parsed = JSON.parse(trimmed) as Record<string, unknown>
+      const attendance =
+        typeof parsed.attendance === 'object' && parsed.attendance !== null
+          ? (parsed.attendance as Record<string, { status: string; note: string }>)
+          : {}
       return {
         role: String(parsed.role ?? '').trim(),
         password: String(parsed.password ?? '').trim(),
+        attendance,
       }
     } catch {
       // Fall back to plain role text.
     }
   }
-  return { role: trimmed, password: '' }
+  return { role: trimmed, password: '', attendance: {} }
 }
 
 function employeeFormFromParty(party: PartyRecord): EmployeeFormState {
@@ -206,6 +212,9 @@ export function EmployeesPanel() {
       billingAddress: JSON.stringify({
         role: form.role.trim(),
         password: form.password.trim(),
+        attendance: editingEmployee
+          ? parseEmployeeMeta(editingEmployee.billingAddress ?? '').attendance
+          : {},
       }),
       shippingAddress: form.employeeId.trim(),
     }

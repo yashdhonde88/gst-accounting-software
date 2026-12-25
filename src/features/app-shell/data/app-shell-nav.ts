@@ -6,6 +6,7 @@ import {
   BoxIcon,
   BriefcaseBusinessIcon,
   Building2Icon,
+  CalendarCheckIcon,
   ClipboardListIcon,
   CuboidIcon,
   DatabaseIcon,
@@ -33,6 +34,7 @@ import type { Capability } from '#/features/companies/membership-service.ts'
 
 export type AppNavPath =
   | '/app/dashboard'
+  | '/app/attendance'
   | '/app/assistant'
   | '/app/masters/chart-of-accounts'
   | '/app/masters/companies'
@@ -112,6 +114,12 @@ export const appNav: Array<AppNavSection> = [
     label: 'Dashboard',
     path: '/app/dashboard',
     icon: LayoutDashboardIcon,
+  },
+  {
+    kind: 'link',
+    label: 'Employee attendance',
+    path: '/app/attendance',
+    icon: CalendarCheckIcon,
   },
   {
     kind: 'group',
