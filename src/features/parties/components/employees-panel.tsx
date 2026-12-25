@@ -47,6 +47,7 @@ type EmployeeFormState = {
   surname: string
   phoneNo: string
   emailId: string
+  address: string
   aadhaarId: string
   role: string
   joiningDate: string
@@ -61,6 +62,7 @@ const emptyEmployeeForm: EmployeeFormState = {
   surname: '',
   phoneNo: '',
   emailId: '',
+  address: '',
   aadhaarId: '',
   role: '',
   joiningDate: new Date().toISOString().slice(0, 10),
@@ -70,6 +72,7 @@ const emptyEmployeeForm: EmployeeFormState = {
 function parseEmployeeMeta(raw: string): {
   role: string
   password: string
+  address: string
   attendance: Record<string, { status: string; note: string }>
 } {
   const trimmed = raw.trim()
@@ -83,13 +86,14 @@ function parseEmployeeMeta(raw: string): {
       return {
         role: String(parsed.role ?? '').trim(),
         password: String(parsed.password ?? '').trim(),
+        address: String(parsed.address ?? '').trim(),
         attendance,
       }
     } catch {
       // Fall back to plain role text.
     }
   }
-  return { role: trimmed, password: '', attendance: {} }
+  return { role: trimmed, password: '', address: '', attendance: {} }
 }
 
 function employeeFormFromParty(party: PartyRecord): EmployeeFormState {
@@ -104,6 +108,7 @@ function employeeFormFromParty(party: PartyRecord): EmployeeFormState {
     surname: party.city || (parts.length >= 2 ? parts[parts.length - 1] : ''),
     phoneNo: party.contactPhone ?? '',
     emailId: party.contactEmail ?? '',
+    address: meta.address,
     aadhaarId: party.pan ?? '',
     role: meta.role,
     joiningDate: party.pincode || new Date().toISOString().slice(0, 10),
@@ -133,7 +138,7 @@ export function EmployeesPanel() {
   const filtered = employees.filter((employee) => {
     const details = employeeFormFromParty(employee)
     const haystack =
-      `${employee.name} ${details.employeeId} ${details.phoneNo} ${details.emailId} ${details.aadhaarId} ${details.role}`.toLowerCase()
+      `${employee.name} ${details.employeeId} ${details.phoneNo} ${details.emailId} ${details.address} ${details.aadhaarId} ${details.role}`.toLowerCase()
     return haystack.includes(query.trim().toLowerCase())
   })
 
@@ -212,6 +217,7 @@ export function EmployeesPanel() {
       billingAddress: JSON.stringify({
         role: form.role.trim(),
         password: form.password.trim(),
+        address: form.address.trim(),
         attendance: editingEmployee
           ? parseEmployeeMeta(editingEmployee.billingAddress ?? '').attendance
           : {},
@@ -290,6 +296,7 @@ export function EmployeesPanel() {
                 <TableHead>Father name</TableHead>
                 <TableHead>Phone no</TableHead>
                 <TableHead>Email ID</TableHead>
+                <TableHead>Address</TableHead>
                 <TableHead>Aadhaar card ID</TableHead>
                 <TableHead>Role</TableHead>
                 <TableHead>Joining date</TableHead>
@@ -302,7 +309,7 @@ export function EmployeesPanel() {
                 <TableRow>
                   <TableCell
                     className="py-10 text-center text-muted-foreground"
-                    colSpan={10}
+                    colSpan={11}
                   >
                     Loading…
                   </TableCell>
@@ -311,7 +318,7 @@ export function EmployeesPanel() {
                 <TableRow>
                   <TableCell
                     className="py-10 text-center text-muted-foreground"
-                    colSpan={10}
+                    colSpan={11}
                   >
                     No employees yet.
                   </TableCell>
@@ -335,6 +342,9 @@ export function EmployeesPanel() {
                       </TableCell>
                       <TableCell className="truncate">
                         {details.emailId || '—'}
+                      </TableCell>
+                      <TableCell className="max-w-48 truncate">
+                        {details.address || '—'}
                       </TableCell>
                       <TableCell className="font-mono text-xs">
                         {details.aadhaarId || '—'}
@@ -468,6 +478,16 @@ export function EmployeesPanel() {
                   value={form.emailId}
                 />
               </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="emp-address">Address</Label>
+              <Input
+                id="emp-address"
+                onChange={(event) => updateField('address', event.target.value)}
+                placeholder="Full address"
+                value={form.address}
+              />
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">

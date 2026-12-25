@@ -57,6 +57,7 @@ const ATTENDANCE_LABELS: Record<AttendanceStatus, string> = {
 function parseEmployeeAttendanceMeta(raw: string): {
   role: string
   password: string
+  address: string
   attendance: Record<string, AttendanceEntry>
 } {
   const trimmed = raw.trim()
@@ -70,13 +71,14 @@ function parseEmployeeAttendanceMeta(raw: string): {
       return {
         role: String(parsed.role ?? '').trim(),
         password: String(parsed.password ?? '').trim(),
+        address: String(parsed.address ?? '').trim(),
         attendance,
       }
     } catch {
       // Fall back to plain role text.
     }
   }
-  return { role: trimmed, password: '', attendance: {} }
+  return { role: trimmed, password: '', address: '', attendance: {} }
 }
 
 function statusBadgeVariant(status: AttendanceStatus) {
@@ -184,6 +186,7 @@ export function EmployeeAttendancePanel() {
             billingAddress: JSON.stringify({
               role: meta.role,
               password: meta.password,
+              address: meta.address,
               attendance: nextAttendance,
             }),
             shippingAddress: employee.shippingAddress,
