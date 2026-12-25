@@ -810,6 +810,28 @@ function VoucherEntryForm({
     }))
   }
 
+  function getBatchStockShortage(line: VoucherLineDraft) {
+    if (!isSales || !line.itemId || !line.batchNo) return null
+    const batch = getBatchRecordsForItem(line.itemId).find(
+      (entry) => entry.batchNo === line.batchNo,
+    )
+    if (!batch) return null
+    const available = Number(batch.stockQty || 0)
+    const requested = Number(line.quantity || 0) + Number(line.freeQuantity || 0)
+    if (
+      !Number.isFinite(available) ||
+      !Number.isFinite(requested) ||
+      requested <= available
+    ) {
+      return null
+    }
+    return {
+      available: batch.stockQty,
+      batchNo: batch.batchNo,
+      unit: line.unit || batch.item.baseUnit,
+    }
+  }
+
   function selectBatch(key: string, line: VoucherLineDraft, batchValue: string) {
     const batches = getBatchRecordsForItem(line.itemId)
     const picked = batches.find((entry) => entry.value === batchValue)
@@ -954,6 +976,17 @@ function VoucherEntryForm({
     if (!isSales && !supplierBillNo.trim()) {
       reportSaveError('Supplier bill no. is required')
       return
+    }
+    if (isSales) {
+      for (const line of filledLines) {
+        const shortage = getBatchStockShortage(line)
+        if (shortage) {
+          reportSaveError(
+            `Not enough quantity in batch ${shortage.batchNo} for ${line.itemName}: only ${shortage.available} ${shortage.unit} available.`,
+          )
+          return
+        }
+      }
     }
 
     const companyStateCode = resolveStateCode(company.stateCode)
@@ -1779,7 +1812,9 @@ function VoucherEntryForm({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {computedLines.map((line, rowIndex) => (
+                  {computedLines.map((line, rowIndex) => {
+                    const batchShortage = getBatchStockShortage(line)
+                    return (
                     <TableRow key={line.key}>
                       <TableCell data-voucher-col="item" data-voucher-grid-cell>
                         <div className="flex min-w-0 flex-col gap-0.5 py-1">
@@ -1938,24 +1973,46 @@ function VoucherEntryForm({
                         />
                       </TableCell>
                       <TableCell data-voucher-col="qty" data-voucher-grid-cell>
-                        <Input
-                          className="tabular-nums"
-                          data-voucher-cell={`${rowIndex}-quantity`}
-                          data-voucher-grid-control
-                          variant="grid"
-                          onChange={(event) =>
-                            updateLine(line.key, {
-                              quantity: event.target.value,
-                            })
-                          }
-                          onFocus={() => {
-                            activeRowIndexRef.current = rowIndex
-                          }}
-                          onKeyDown={(event) =>
-                            handleGridKeyDown(event, rowIndex, 'quantity')
-                          }
-                          value={line.quantity}
-                        />
+                        <div className="flex flex-col">
+                          <Input
+                            aria-invalid={batchShortage ? true : undefined}
+                            className={cn(
+                              'tabular-nums',
+                              batchShortage && 'text-destructive',
+                            )}
+                            data-voucher-cell={`${rowIndex}-quantity`}
+                            data-voucher-grid-control
+                            variant="grid"
+                            onChange={(event) => {
+                              const nextQty = event.target.value
+                              updateLine(line.key, {
+                                quantity: nextQty,
+                              })
+                              const nextShortage = getBatchStockShortage({
+                                ...line,
+                                quantity: nextQty,
+                              })
+                              if (nextShortage && !batchShortage) {
+                                toast.warning(
+                                  `Only ${nextShortage.available} ${nextShortage.unit} available in batch ${nextShortage.batchNo}.`,
+                                )
+                              }
+                            }}
+                            onFocus={() => {
+                              activeRowIndexRef.current = rowIndex
+                            }}
+                            onKeyDown={(event) =>
+                              handleGridKeyDown(event, rowIndex, 'quantity')
+                            }
+                            value={line.quantity}
+                          />
+                          {batchShortage ? (
+                            <span className="block px-1 pb-1 text-center text-[10px] leading-tight text-destructive">
+                              Only {batchShortage.available} {batchShortage.unit}{' '}
+                              left
+                            </span>
+                          ) : null}
+                        </div>
                       </TableCell>
                       <TableCell data-voucher-col="unit" data-voucher-grid-cell>
                         {line.itemId ? (
@@ -2144,7 +2201,8 @@ function VoucherEntryForm({
                         </Button>
                       </TableCell>
                     </TableRow>
-                  ))}
+                    )
+                  })}
                 </TableBody>
                 <TableFooter>
                   <TableRow className="font-medium">
