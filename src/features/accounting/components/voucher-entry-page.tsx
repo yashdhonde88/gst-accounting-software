@@ -1389,7 +1389,7 @@ function VoucherEntryForm({
 
   const transportFilledCount = isSales
     ? countFilled(transportMode, vehicleNo, lrNumber, narration)
-    : countFilled(transportMode, vehicleNo)
+    : countFilled(transportMode, poReference, vehicleNo)
   const activeLineTotals = React.useMemo(() => {
     const active = computedLines.filter((line) => Boolean(line.itemId))
     let qty = 0
@@ -1700,6 +1700,22 @@ function VoucherEntryForm({
                     value={transportMode}
                   />
                 </div>
+                {!isSales ? (
+                  <div className="flex flex-col gap-1.5">
+                    <Label
+                      className="text-xs font-normal text-muted-foreground"
+                      htmlFor="transport-name"
+                    >
+                      Transport name
+                    </Label>
+                    <Input
+                      id="transport-name"
+                      onChange={(event) => setPoReference(event.target.value)}
+                      placeholder="Transporter / carrier name"
+                      value={poReference}
+                    />
+                  </div>
+                ) : null}
                 <div className="flex flex-col gap-1.5">
                   <Label
                     className="text-xs font-normal text-muted-foreground"
