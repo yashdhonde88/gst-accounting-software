@@ -391,7 +391,7 @@ function VoucherEntryForm({
             const next = current.filter((line) => line.key !== lineKey)
             return next.length === 0
               ? createEmptyVoucherLines(1, godown)
-              : ensureTrailingEmptyRows(next)
+              : next
           })
         }
       }
@@ -663,21 +663,9 @@ function VoucherEntryForm({
     { reverseCharge: billIsReverseCharge },
   )
 
-  function ensureTrailingEmptyRows(next: Array<VoucherLineDraft>) {
-    const last = next.at(-1)
-    if (last?.itemId) {
-      return [...next, emptyVoucherLine(godown)]
-    }
-    return next
-  }
-
   function updateLine(key: string, patch: Partial<VoucherLineDraft>) {
     setLines((current) =>
-      ensureTrailingEmptyRows(
-        current.map((line) =>
-          line.key === key ? { ...line, ...patch } : line,
-        ),
-      ),
+      current.map((line) => (line.key === key ? { ...line, ...patch } : line)),
     )
   }
 
@@ -905,9 +893,7 @@ function VoucherEntryForm({
       toast.error(`No item has barcode ${code.trim()}.`)
       return false
     }
-    setLines((current) =>
-      ensureTrailingEmptyRows(addScannedItem(current, itemLineFields(item))),
-    )
+    setLines((current) => addScannedItem(current, itemLineFields(item)))
     return true
   }
 
@@ -946,7 +932,7 @@ function VoucherEntryForm({
       const next = current.filter((line) => line.key !== key)
       return next.length === 0
         ? createEmptyVoucherLines(1, godown)
-        : ensureTrailingEmptyRows(next)
+        : next
     })
   }
 
@@ -2189,16 +2175,29 @@ function VoucherEntryForm({
                         </>
                       ) : null}
                       <TableCell data-voucher-col="actions">
-                        <Button
-                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                          onClick={() => removeLine(line.key)}
-                          size="icon-sm"
-                          type="button"
-                          variant="ghost"
-                        >
-                          <Trash2Icon />
-                          <span className="sr-only">Remove row</span>
-                        </Button>
+                        <div className="flex items-center justify-center gap-0.5">
+                          <Button
+                            onClick={addLine}
+                            size="icon-sm"
+                            title="Add row"
+                            type="button"
+                            variant="ghost"
+                          >
+                            <PlusIcon />
+                            <span className="sr-only">Add row</span>
+                          </Button>
+                          <Button
+                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            onClick={() => removeLine(line.key)}
+                            size="icon-sm"
+                            title="Remove row"
+                            type="button"
+                            variant="ghost"
+                          >
+                            <Trash2Icon />
+                            <span className="sr-only">Remove row</span>
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                     )

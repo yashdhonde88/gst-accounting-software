@@ -577,8 +577,8 @@ body {
 
 [data-voucher-grid] th[data-voucher-col='actions'],
 [data-voucher-grid] td[data-voucher-col='actions'] {
-  width: 2.5rem;
-  @apply px-0;
+  width: 4.25rem;
+  @apply px-0.5;
 }
 
 [data-voucher-grid] td[data-voucher-col='qty'] [data-voucher-grid-control],
