@@ -38,6 +38,8 @@ type MasterLookupProps = {
   onPicked?: () => void
   /** Lets the voucher grid focus this lookup by cell id. */
   cellId?: string
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
   createAction?: {
     label: string
     onSelect: () => void
@@ -58,9 +60,13 @@ export function MasterLookup({
   onFocus,
   onPicked,
   cellId,
+  open: controlledOpen,
+  onOpenChange: controlledOnOpenChange,
   createAction,
 }: MasterLookupProps) {
-  const [open, setOpen] = React.useState(false)
+  const [internalOpen, setInternalOpen] = React.useState(false)
+  const open = controlledOpen ?? internalOpen
+  const setOpen = controlledOnOpenChange ?? setInternalOpen
   const buttonRef = React.useRef<HTMLButtonElement>(null)
   const selected = options.find((option) => option.value === value)
   const isGrid = appearance === 'grid'

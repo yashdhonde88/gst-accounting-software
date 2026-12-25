@@ -53,6 +53,7 @@ import {
   TableHeader,
   TableRow,
 } from '#/components/ui/table.tsx'
+import { MasterLookup } from '#/features/app-shell/components/master-lookup.tsx'
 import { WorkspacePage } from '#/features/app-shell/components/workspace-page.tsx'
 import { toastActionError } from '#/features/app-shell/form-error.ts'
 import { useWorkspace } from '#/features/app-shell/workspace-context.tsx'
@@ -72,6 +73,25 @@ import type {
 
 export type AccountEntryTypeChoice = 'auto' | 'cash' | 'bank' | 'upi'
 export type ResolvedAccountEntryType = 'cash' | 'bank' | 'upi'
+type AccountCategory =
+  | 'customer'
+  | 'supplier'
+  | 'income'
+  | 'expense'
+  | 'bank'
+  | 'bank_loan'
+
+const ACCOUNT_CATEGORY_OPTIONS: Array<{
+  value: AccountCategory
+  label: string
+}> = [
+  { value: 'customer', label: 'Clients' },
+  { value: 'supplier', label: 'Suppliers' },
+  { value: 'income', label: 'Income' },
+  { value: 'expense', label: 'Expenses' },
+  { value: 'bank', label: 'Bank a/c' },
+  { value: 'bank_loan', label: 'Bank A/C loan' },
+]
 
 const TYPE_LABELS: Record<ResolvedAccountEntryType | 'cheque', string> = {
   cash: 'Cash',
@@ -164,6 +184,9 @@ export function AccountsPage() {
   const canViewReports = capabilities.includes('view_reports')
 
   const [entryDate, setEntryDate] = React.useState(today)
+  const [accountType, setAccountType] =
+    React.useState<AccountCategory>('customer')
+  const [nameLookupOpen, setNameLookupOpen] = React.useState(false)
   const [name, setName] = React.useState('')
   const [mode, setMode] = React.useState<PaymentVoucherKind>('receipt')
   const [typeChoice, setTypeChoice] =
@@ -346,6 +369,8 @@ export function AccountsPage() {
   function resetForm() {
     setEditingRow(null)
     setEntryDate(today())
+    setAccountType('customer')
+    setNameLookupOpen(false)
     setName('')
     setMode('receipt')
     setTypeChoice('auto')
@@ -356,6 +381,10 @@ export function AccountsPage() {
   function startEdit(row: AccountRegisterRow) {
     setEditingRow(row)
     setEntryDate(row.date)
+    const matched = partyByNameLower.get(row.name.toLowerCase())
+    if (matched && matched.partyType !== 'both') {
+      setAccountType(matched.partyType)
+    }
     setName(row.name)
     setMode(row.kind)
     setTypeChoice(row.resolvedType)
@@ -610,21 +639,71 @@ export function AccountsPage() {
               />
             </div>
 
-            <div className="flex flex-col gap-1.5 sm:col-span-2">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="acc-account-type">Account type</Label>
+              <Select
+                onValueChange={(value) => {
+                  setAccountType(value as AccountCategory)
+                  setName('')
+                  setNameLookupOpen(true)
+                }}
+                value={accountType}
+              >
+                <SelectTrigger className="w-full" id="acc-account-type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {ACCOUNT_CATEGORY_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
               <Label htmlFor="acc-name">Name</Label>
-              <Input
-                id="acc-name"
-                list="accounts-party-options"
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Enter name"
-                required
-                value={name}
-              />
-              <datalist id="accounts-party-options">
-                {parties.map((party) => (
-                  <option key={party.id} value={party.name} />
-                ))}
-              </datalist>
+              {(() => {
+                const activeLabel =
+                  ACCOUNT_CATEGORY_OPTIONS.find(
+                    (option) => option.value === accountType,
+                  )?.label ?? 'Account'
+                const filteredParties = parties.filter(
+                  (party) =>
+                    party.partyType === accountType ||
+                    (party.partyType === 'both' &&
+                      (accountType === 'customer' ||
+                        accountType === 'supplier')),
+                )
+                const selectedParty = filteredParties.find(
+                  (party) => party.name.toLowerCase() === name.toLowerCase(),
+                )
+                return (
+                  <MasterLookup
+                    emptyText={`No ${activeLabel.toLowerCase()} found.`}
+                    onOpenChange={setNameLookupOpen}
+                    onValueChange={(partyId) => {
+                      const picked = filteredParties.find(
+                        (party) => party.id === partyId,
+                      )
+                      if (picked) setName(picked.name)
+                    }}
+                    open={nameLookupOpen}
+                    options={filteredParties.map((party) => ({
+                      value: party.id,
+                      label: party.name,
+                      keywords: party.gstin ?? '',
+                    }))}
+                    placeholder={`Select ${activeLabel.toLowerCase()}`}
+                    searchPlaceholder={`Search ${activeLabel.toLowerCase()}...`}
+                    title={`Select ${activeLabel}`}
+                    value={selectedParty?.id ?? ''}
+                  />
+                )
+              })()}
             </div>
 
             <div className="flex flex-col gap-1.5">
