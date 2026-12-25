@@ -63,6 +63,7 @@ import { Route as AppAccountingJournalRouteImport } from './routes/app/accountin
 import { Route as AppMastersChartOfAccountsRouteImport } from './routes/app/masters/chart-of-accounts'
 import { Route as AppMastersCompaniesRouteImport } from './routes/app/masters/companies'
 import { Route as AppMastersCompanyProfileRouteImport } from './routes/app/masters/company-profile'
+import { Route as AppMastersEmployeesRouteImport } from './routes/app/masters/employees'
 import { Route as AppMastersGodownsRouteImport } from './routes/app/masters/godowns'
 import { Route as AppMastersItemLabelsRouteImport } from './routes/app/masters/item-labels'
 import { Route as AppMastersItemsRouteImport } from './routes/app/masters/items'
@@ -358,6 +359,11 @@ const AppMastersCompanyProfileRoute =
     path: '/masters/company-profile',
     getParentRoute: () => AppRoute,
   } as any)
+const AppMastersEmployeesRoute = AppMastersEmployeesRouteImport.update({
+  id: '/masters/employees',
+  path: '/masters/employees',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppMastersGodownsRoute = AppMastersGodownsRouteImport.update({
   id: '/masters/godowns',
   path: '/masters/godowns',
@@ -506,6 +512,7 @@ export interface FileRoutesByFullPath {
   '/app/masters/chart-of-accounts': typeof AppMastersChartOfAccountsRoute
   '/app/masters/companies': typeof AppMastersCompaniesRoute
   '/app/masters/company-profile': typeof AppMastersCompanyProfileRoute
+  '/app/masters/employees': typeof AppMastersEmployeesRoute
   '/app/masters/godowns': typeof AppMastersGodownsRoute
   '/app/masters/item-labels': typeof AppMastersItemLabelsRoute
   '/app/masters/items': typeof AppMastersItemsRoute
@@ -578,6 +585,7 @@ export interface FileRoutesByTo {
   '/app/masters/chart-of-accounts': typeof AppMastersChartOfAccountsRoute
   '/app/masters/companies': typeof AppMastersCompaniesRoute
   '/app/masters/company-profile': typeof AppMastersCompanyProfileRoute
+  '/app/masters/employees': typeof AppMastersEmployeesRoute
   '/app/masters/godowns': typeof AppMastersGodownsRoute
   '/app/masters/item-labels': typeof AppMastersItemLabelsRoute
   '/app/masters/items': typeof AppMastersItemsRoute
@@ -653,6 +661,7 @@ export interface FileRoutesById {
   '/app/masters/chart-of-accounts': typeof AppMastersChartOfAccountsRoute
   '/app/masters/companies': typeof AppMastersCompaniesRoute
   '/app/masters/company-profile': typeof AppMastersCompanyProfileRoute
+  '/app/masters/employees': typeof AppMastersEmployeesRoute
   '/app/masters/godowns': typeof AppMastersGodownsRoute
   '/app/masters/item-labels': typeof AppMastersItemLabelsRoute
   '/app/masters/items': typeof AppMastersItemsRoute
@@ -729,6 +738,7 @@ export interface FileRouteTypes {
     | '/app/masters/chart-of-accounts'
     | '/app/masters/companies'
     | '/app/masters/company-profile'
+    | '/app/masters/employees'
     | '/app/masters/godowns'
     | '/app/masters/item-labels'
     | '/app/masters/items'
@@ -801,6 +811,7 @@ export interface FileRouteTypes {
     | '/app/masters/chart-of-accounts'
     | '/app/masters/companies'
     | '/app/masters/company-profile'
+    | '/app/masters/employees'
     | '/app/masters/godowns'
     | '/app/masters/item-labels'
     | '/app/masters/items'
@@ -875,6 +886,7 @@ export interface FileRouteTypes {
     | '/app/masters/chart-of-accounts'
     | '/app/masters/companies'
     | '/app/masters/company-profile'
+    | '/app/masters/employees'
     | '/app/masters/godowns'
     | '/app/masters/item-labels'
     | '/app/masters/items'
@@ -1316,6 +1328,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMastersCompanyProfileRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/masters/employees': {
+      id: '/app/masters/employees'
+      path: '/masters/employees'
+      fullPath: '/app/masters/employees'
+      preLoaderRoute: typeof AppMastersEmployeesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/masters/godowns': {
       id: '/app/masters/godowns'
       path: '/masters/godowns'
@@ -1502,6 +1521,7 @@ interface AppRouteChildren {
   AppMastersChartOfAccountsRoute: typeof AppMastersChartOfAccountsRoute
   AppMastersCompaniesRoute: typeof AppMastersCompaniesRoute
   AppMastersCompanyProfileRoute: typeof AppMastersCompanyProfileRoute
+  AppMastersEmployeesRoute: typeof AppMastersEmployeesRoute
   AppMastersGodownsRoute: typeof AppMastersGodownsRoute
   AppMastersItemLabelsRoute: typeof AppMastersItemLabelsRoute
   AppMastersItemsRoute: typeof AppMastersItemsRoute
@@ -1530,6 +1550,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppMastersChartOfAccountsRoute: AppMastersChartOfAccountsRoute,
   AppMastersCompaniesRoute: AppMastersCompaniesRoute,
   AppMastersCompanyProfileRoute: AppMastersCompanyProfileRoute,
+  AppMastersEmployeesRoute: AppMastersEmployeesRoute,
   AppMastersGodownsRoute: AppMastersGodownsRoute,
   AppMastersItemLabelsRoute: AppMastersItemLabelsRoute,
   AppMastersItemsRoute: AppMastersItemsRoute,

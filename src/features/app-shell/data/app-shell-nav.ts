@@ -12,6 +12,7 @@ import {
   FileBarChartIcon,
   FileSignatureIcon,
   FileTextIcon,
+  IdCardIcon,
   LayoutDashboardIcon,
   ListTreeIcon,
   ReceiptIcon,
@@ -37,6 +38,7 @@ export type AppNavPath =
   | '/app/masters/companies'
   | '/app/masters/company-profile'
   | '/app/masters/parties'
+  | '/app/masters/employees'
   | '/app/masters/items'
   | '/app/masters/godowns'
   | '/app/accounting/journal'
@@ -173,6 +175,11 @@ export const appNav: Array<AppNavSection> = [
         label: 'Account',
         path: '/app/masters/parties',
         icon: BookUserIcon,
+      },
+      {
+        label: 'Employee management',
+        path: '/app/masters/employees',
+        icon: IdCardIcon,
       },
       {
         label: 'Chart of accounts',

@@ -127,7 +127,9 @@ export function PartiesPanel({
     )
   }, [openingBalancesQuery.data])
 
-  const parties = partiesQuery.data
+  const parties = partiesQuery.data.filter(
+    (party) => party.partyType !== 'employee',
+  )
   const filtered = parties.filter((party) => {
     const matchesFilter = filter === 'all' || party.partyType === filter
     const haystack =
