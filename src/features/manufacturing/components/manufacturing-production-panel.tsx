@@ -1,9 +1,10 @@
 import * as React from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, skipToken } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { PackageCheckIcon, PlusIcon } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { Badge } from '#/components/ui/badge.tsx'
 import { Button } from '#/components/ui/button.tsx'
 import {
   Card,
@@ -34,26 +35,81 @@ import {
 import { WorkspacePage } from '#/features/app-shell/components/workspace-page.tsx'
 import { toastActionError } from '#/features/app-shell/form-error.ts'
 import { useWorkspace } from '#/features/app-shell/workspace-context.tsx'
-import { usePartiesList } from '#/features/masters/use-master-data.ts'
+import {
+  deductSaleBatch,
+  parseItemBatches,
+  serializeItemBatches,
+  upsertPurchaseBatch,
+} from '#/features/inventory/item-batches.ts'
+import {
+  useItemsList,
+  usePartiesList,
+} from '#/features/masters/use-master-data.ts'
 import { parseProcessData } from '#/features/manufacturing/components/manufacturing-process-panel.tsx'
 import { useTRPC } from '#/integrations/trpc/react.ts'
 import { formatInr } from '#/lib/format-inr.ts'
 import { failForm } from '#/lib/form-validation.ts'
+import type { ItemBatchRecord } from '#/features/inventory/item-batches.ts'
+import type { ItemRecord } from '#/features/inventory/item-service.ts'
 import type { PartyRecord } from '#/features/parties/party-service.ts'
+
+type ProductionConsumedBatch = {
+  kind: 'raw' | 'packaging'
+  itemId: string
+  itemName: string
+  batchNo: string
+  qty: string
+  unit: string
+  rate: string
+  cost: string
+  remainingStock: string
+}
 
 type ProductionEntryData = {
   productionDate: string
   processId: string
   processName: string
+  finishedItemId: string
   finishedItemName: string
   batchNo: string
   producedQty: string
   labourEmployeeId: string
   labourEmployeeName: string
+  consumedBatches: Array<ProductionConsumedBatch>
   materialCost: string
   labourCharge: string
   totalCost: string
   notes: string
+}
+
+function formatQty(value: number): string {
+  const rounded = Math.round(value * 1000) / 1000
+  return Number.isInteger(rounded) ? rounded.toFixed(0) : String(rounded)
+}
+
+function formatMovementQty(value: number): string | null {
+  if (!Number.isFinite(value) || value <= 0) return null
+  const rounded = Math.round(value * 1000) / 1000
+  if (rounded <= 0) return null
+  return Number.isInteger(rounded) ? rounded.toFixed(0) : String(rounded)
+}
+
+function parseConsumedBatches(raw: unknown): Array<ProductionConsumedBatch> {
+  if (!Array.isArray(raw)) return []
+  return raw.map((entry) => {
+    const row = entry as Record<string, unknown>
+    return {
+      kind: row.kind === 'packaging' ? 'packaging' : 'raw',
+      itemId: String(row.itemId ?? ''),
+      itemName: String(row.itemName ?? ''),
+      batchNo: String(row.batchNo ?? ''),
+      qty: String(row.qty ?? '0'),
+      unit: String(row.unit ?? ''),
+      rate: String(row.rate ?? '0.00'),
+      cost: String(row.cost ?? '0.00'),
+      remainingStock: String(row.remainingStock ?? ''),
+    }
+  })
 }
 
 function parseProductionData(party: PartyRecord): ProductionEntryData {
@@ -66,11 +122,13 @@ function parseProductionData(party: PartyRecord): ProductionEntryData {
       productionDate: String(parsed.productionDate ?? party.pincode ?? ''),
       processId: String(parsed.processId ?? ''),
       processName: String(parsed.processName ?? party.name),
+      finishedItemId: String(parsed.finishedItemId ?? ''),
       finishedItemName: String(parsed.finishedItemName ?? ''),
       batchNo: String(parsed.batchNo ?? ''),
       producedQty: String(parsed.producedQty ?? '1'),
       labourEmployeeId: String(parsed.labourEmployeeId ?? ''),
       labourEmployeeName: String(parsed.labourEmployeeName ?? ''),
+      consumedBatches: parseConsumedBatches(parsed.consumedBatches),
       materialCost: String(parsed.materialCost ?? '0.00'),
       labourCharge: String(parsed.labourCharge ?? '0.00'),
       totalCost: String(parsed.totalCost ?? party.creditLimit ?? '0.00'),
@@ -81,11 +139,13 @@ function parseProductionData(party: PartyRecord): ProductionEntryData {
       productionDate: party.pincode || '',
       processId: '',
       processName: party.name,
+      finishedItemId: '',
       finishedItemName: '',
       batchNo: '',
       producedQty: '1',
       labourEmployeeId: '',
       labourEmployeeName: '',
+      consumedBatches: [],
       materialCost: '0.00',
       labourCharge: '0.00',
       totalCost: party.creditLimit ?? '0.00',
@@ -99,9 +159,33 @@ export function ManufacturingProductionPanel() {
   const queryClient = useQueryClient()
   const { companyId, isReady, error: workspaceError } = useWorkspace()
 
+  const itemsQuery = useItemsList()
   const partiesQuery = usePartiesList()
+  const stockBalancesQuery = useQuery(
+    trpc.inventory.listStockBalances.queryOptions(
+      companyId && isReady ? { companyId } : skipToken,
+    ),
+  )
   const createParty = useMutation(trpc.parties.create.mutationOptions())
+  const updateItem = useMutation(trpc.inventory.updateItem.mutationOptions())
+  const recordStockMovement = useMutation(
+    trpc.inventory.recordStockMovement.mutationOptions(),
+  )
 
+  const items = itemsQuery.data
+  const stockQtyByItemId = React.useMemo(
+    () =>
+      new Map(
+        (stockBalancesQuery.data ?? []).map((entry) => [
+          entry.itemId,
+          entry.quantity,
+        ]),
+      ),
+    [stockBalancesQuery.data],
+  )
+  const finishedGoodItems = items.filter(
+    (item) => item.conversionFactor === 'Finished Goods',
+  )
   const processes = partiesQuery.data.filter(
     (party) => party.partyType === 'mfg_process',
   )
@@ -116,11 +200,16 @@ export function ManufacturingProductionPanel() {
     new Date().toISOString().slice(0, 10),
   )
   const [processId, setProcessId] = React.useState('')
+  const [finishedItemId, setFinishedItemId] = React.useState('')
   const [producedQty, setProducedQty] = React.useState('1')
   const [labourEmployeeId, setLabourEmployeeId] = React.useState('')
   const [batchNo, setBatchNo] = React.useState('')
+  const [batchByRowKey, setBatchByRowKey] = React.useState<
+    Record<string, string>
+  >({})
   const [notes, setNotes] = React.useState('')
   const [formError, setFormError] = React.useState<string | null>(null)
+  const [isRecording, setIsRecording] = React.useState(false)
 
   const selectedProcessParty = processes.find((p) => p.id === processId)
   const selectedProcess = selectedProcessParty
@@ -133,13 +222,165 @@ export function ManufacturingProductionPanel() {
     Number.isFinite(baseQty) && baseQty > 0 && Number.isFinite(targetQty)
       ? targetQty / baseQty
       : 1
+
+  const formulaInputRows = React.useMemo(() => {
+    if (!selectedProcess) return []
+    const rows: Array<{
+      rowKey: string
+      kind: 'raw' | 'packaging'
+      itemId: string
+      itemName: string
+      formulaQty: string
+      unit: string
+      formulaRate: string
+    }> = []
+    for (const [idx, raw] of selectedProcess.rawItems.entries()) {
+      rows.push({
+        rowKey: `raw:${raw.key || idx}`,
+        kind: 'raw',
+        itemId: raw.itemId,
+        itemName: raw.itemName,
+        formulaQty: raw.qty,
+        unit: raw.unit,
+        formulaRate: raw.rate,
+      })
+    }
+    for (const [idx, pkg] of selectedProcess.packagingItems.entries()) {
+      rows.push({
+        rowKey: `pkg:${pkg.key || idx}`,
+        kind: 'packaging',
+        itemId: pkg.itemId,
+        itemName: pkg.itemName,
+        formulaQty: pkg.qty,
+        unit: pkg.unit,
+        formulaRate: pkg.rate,
+      })
+    }
+    return rows
+  }, [selectedProcess])
+
+  const computedFormulaRows = React.useMemo(() => {
+    const usedByBatchKey = new Map<string, number>()
+
+    return formulaInputRows.map((entry) => {
+      const matchedItem = items.find((item) => item.id === entry.itemId)
+      const parsedBatches = matchedItem
+        ? parseItemBatches(
+            matchedItem,
+            stockQtyByItemId.get(matchedItem.id) ?? '0',
+          )
+        : []
+      const namedBatches = parsedBatches.filter(
+        (batch) => batch.batchNo.toLowerCase() !== 'default',
+      )
+      const availableBatches =
+        namedBatches.length > 0 ? namedBatches : parsedBatches
+      const hasSelectableBatches = availableBatches.some(
+        (batch) =>
+          Number(batch.stockQty || 0) > 0 ||
+          batch.batchNo.toLowerCase() !== 'default',
+      )
+
+      const selectedBatchNo = batchByRowKey[entry.rowKey] ?? ''
+      const selectedBatch = availableBatches.find(
+        (batch) => batch.batchNo === selectedBatchNo,
+      )
+
+      const requiredQty = Math.max(0, Number(entry.formulaQty || 0) * scale)
+      const unitRate =
+        selectedBatch && Number(selectedBatch.purchaseRate || 0) > 0
+          ? Number(selectedBatch.purchaseRate)
+          : matchedItem && Number(matchedItem.purchaseRate || 0) > 0
+            ? Number(matchedItem.purchaseRate)
+            : Number(entry.formulaRate || 0)
+      const rowCost = requiredQty * unitRate
+
+      let availableStock: number | null = null
+      let remainingAfter: number | null = null
+      if (selectedBatch) {
+        const batchKey = `${entry.itemId}::${selectedBatch.batchNo.toLowerCase()}`
+        const priorUsed = usedByBatchKey.get(batchKey) ?? 0
+        const rawAvailable = Number(selectedBatch.stockQty || 0)
+        availableStock = rawAvailable - priorUsed
+        remainingAfter = availableStock - requiredQty
+        usedByBatchKey.set(batchKey, priorUsed + requiredQty)
+      }
+
+      return {
+        ...entry,
+        item: matchedItem,
+        itemName: matchedItem?.name ?? entry.itemName,
+        unit: matchedItem?.baseUnit || entry.unit || '',
+        availableBatches,
+        hasSelectableBatches,
+        selectedBatchNo,
+        selectedBatch,
+        requiredQty,
+        unitRate,
+        rowCost,
+        availableStock,
+        remainingAfter,
+      }
+    })
+  }, [batchByRowKey, formulaInputRows, items, scale, stockQtyByItemId])
+
   const scaledMaterial = selectedProcess
-    ? Number(selectedProcess.materialCost || 0) * scale
+    ? computedFormulaRows.length > 0
+      ? computedFormulaRows.reduce((sum, row) => sum + row.rowCost, 0)
+      : Number(selectedProcess.materialCost || 0) * scale
     : 0
   const scaledLabour = selectedProcess
     ? Number(selectedProcess.labourCharge || 0) * scale
     : 0
   const scaledTotal = scaledMaterial + scaledLabour
+  const costPerUnit = targetQty > 0 ? scaledTotal / targetQty : 0
+
+  const selectedFinishedItem = items.find((item) => item.id === finishedItemId)
+  const resolvedFinishedItemName =
+    selectedFinishedItem?.name ||
+    selectedProcess?.finishedItemName ||
+    'Finished good'
+
+  function handleSelectProcess(nextProcessId: string) {
+    setProcessId(nextProcessId)
+    setBatchByRowKey({})
+    const picked = processes.find((p) => p.id === nextProcessId)
+    if (picked) {
+      const parsed = parseProcessData(picked)
+      if (parsed.finishedItemId) {
+        setFinishedItemId(parsed.finishedItemId)
+      }
+    }
+  }
+
+  async function saveUpdatedItemBatches(
+    item: ItemRecord,
+    nextBatches: Array<ItemBatchRecord>,
+  ) {
+    if (!companyId) return
+    await updateItem.mutateAsync({
+      companyId,
+      itemId: item.id,
+      name: item.name,
+      alias: item.alias,
+      barcode: item.barcode ?? '',
+      itemGroup: item.itemGroup,
+      hsnCode: item.hsnCode,
+      gstRate: item.gstRate,
+      baseUnit: item.baseUnit,
+      alternateUnit: serializeItemBatches(nextBatches),
+      conversionFactor: item.conversionFactor,
+      mrp: item.mrp,
+      reorderLevel: item.reorderLevel,
+      manufactureDate: item.manufactureDate ?? '',
+      expiryDate: item.expiryDate ?? '',
+      discountPercent: item.discountPercent ?? '0',
+      saleRateDiscount: item.saleRateDiscount ?? '0.00',
+      purchaseRate: item.purchaseRate,
+      saleRate: item.saleRate,
+      tracksInventory: item.tracksInventory,
+    })
+  }
 
   async function handleRecord(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -159,18 +400,54 @@ export function ManufacturingProductionPanel() {
       return failForm(setFormError, 'Produced qty must be greater than 0.')
     }
 
+    for (const row of computedFormulaRows) {
+      if (row.requiredQty <= 0) continue
+      if (row.hasSelectableBatches && !row.selectedBatchNo) {
+        return failForm(
+          setFormError,
+          `Select batch no for ${row.itemName}.`,
+        )
+      }
+      if (
+        row.selectedBatch &&
+        row.remainingAfter !== null &&
+        row.remainingAfter < 0
+      ) {
+        return failForm(
+          setFormError,
+          `Not enough stock in batch ${row.selectedBatch.batchNo} for ${row.itemName}: only ${row.selectedBatch.stockQty} ${row.unit} available.`,
+        )
+      }
+    }
+
     const selectedEmployee = employees.find(
       (emp) => emp.id === labourEmployeeId,
     )
+    const consumedBatches: Array<ProductionConsumedBatch> =
+      computedFormulaRows.map((row) => ({
+        kind: row.kind,
+        itemId: row.itemId,
+        itemName: row.itemName,
+        batchNo: row.selectedBatchNo,
+        qty: formatQty(row.requiredQty),
+        unit: row.unit,
+        rate: row.unitRate.toFixed(2),
+        cost: row.rowCost.toFixed(2),
+        remainingStock:
+          row.remainingAfter !== null ? formatQty(row.remainingAfter) : '',
+      }))
+
     const entry: ProductionEntryData = {
       productionDate,
       processId,
       processName: selectedProcess.processName,
-      finishedItemName: selectedProcess.finishedItemName || 'Finished good',
+      finishedItemId: selectedFinishedItem?.id ?? '',
+      finishedItemName: resolvedFinishedItemName,
       batchNo: batchNo.trim(),
-      producedQty: String(targetQty),
+      producedQty: formatQty(targetQty),
       labourEmployeeId: selectedEmployee?.id ?? '',
       labourEmployeeName: selectedEmployee?.name ?? '',
+      consumedBatches,
       materialCost: scaledMaterial.toFixed(2),
       labourCharge: scaledLabour.toFixed(2),
       totalCost: scaledTotal.toFixed(2),
@@ -178,8 +455,9 @@ export function ManufacturingProductionPanel() {
     }
 
     setFormError(null)
+    setIsRecording(true)
     try {
-      await createParty.mutateAsync({
+      const productionRecord = await createParty.mutateAsync({
         companyId,
         name: `${entry.processName} (${entry.productionDate} · ${crypto.randomUUID().slice(0, 6)})`,
         partyType: 'mfg_production',
@@ -199,15 +477,116 @@ export function ManufacturingProductionPanel() {
         receivableAccountId: null,
         payableAccountId: null,
       })
-      await queryClient.invalidateQueries({
-        queryKey: trpc.parties.list.queryKey({ companyId }),
-      })
+
+      const batchesByItemId = new Map<string, Array<ItemBatchRecord>>()
+      const touchedItems = new Map<string, ItemRecord>()
+      const outboundQtyByItemId = new Map<string, number>()
+
+      const ensureBatches = (item: ItemRecord) => {
+        const existing = batchesByItemId.get(item.id)
+        if (existing) return existing
+        const parsed = parseItemBatches(
+          item,
+          stockQtyByItemId.get(item.id) ?? '0',
+        )
+        batchesByItemId.set(item.id, parsed)
+        touchedItems.set(item.id, item)
+        return parsed
+      }
+
+      for (const row of computedFormulaRows) {
+        if (!row.item || !row.selectedBatch || row.requiredQty <= 0) continue
+        const current = ensureBatches(row.item)
+        const updated = deductSaleBatch(
+          current,
+          row.selectedBatch.batchNo,
+          formatQty(row.requiredQty),
+        )
+        batchesByItemId.set(row.item.id, updated)
+        outboundQtyByItemId.set(
+          row.item.id,
+          (outboundQtyByItemId.get(row.item.id) ?? 0) + row.requiredQty,
+        )
+      }
+
+      if (selectedFinishedItem) {
+        const current = ensureBatches(selectedFinishedItem)
+        const updated = upsertPurchaseBatch(current, {
+          batchNo: entry.batchNo || 'Default',
+          manufactureDate: entry.productionDate,
+          expiryDate: '',
+          purchaseRate: costPerUnit.toFixed(2),
+          mrp: selectedFinishedItem.mrp || '0.00',
+          saleRate: selectedFinishedItem.saleRate || '0.00',
+          textDiscountPercent: selectedFinishedItem.discountPercent ?? '0',
+          retailDiscountPercent: selectedFinishedItem.saleRateDiscount ?? '0',
+          stockQty: entry.producedQty,
+        })
+        batchesByItemId.set(selectedFinishedItem.id, updated)
+      }
+
+      for (const [id, nextBatches] of batchesByItemId.entries()) {
+        const item = touchedItems.get(id)
+        if (item) {
+          await saveUpdatedItemBatches(item, nextBatches)
+        }
+      }
+
+      for (const [id, deductedQty] of outboundQtyByItemId.entries()) {
+        const item = touchedItems.get(id)
+        const qtyStr = formatMovementQty(deductedQty)
+        const currentBalance = Number(stockQtyByItemId.get(id) ?? 0)
+        if (item && qtyStr && currentBalance >= Number(qtyStr)) {
+          await recordStockMovement.mutateAsync({
+            companyId,
+            itemId: item.id,
+            movementType: 'sale_out',
+            quantity: qtyStr,
+            unit: item.baseUnit || 'Nos',
+            referenceType: 'manufacturing_production',
+            referenceId: productionRecord.id,
+            occurredOn: entry.productionDate,
+          })
+        }
+      }
+
+      if (selectedFinishedItem) {
+        const producedQtyStr = formatMovementQty(targetQty)
+        if (producedQtyStr) {
+          await recordStockMovement.mutateAsync({
+            companyId,
+            itemId: selectedFinishedItem.id,
+            movementType: 'adjustment',
+            quantity: producedQtyStr,
+            unit: selectedFinishedItem.baseUnit || 'Nos',
+            referenceType: 'manufacturing_production',
+            referenceId: productionRecord.id,
+            occurredOn: entry.productionDate,
+          })
+        }
+      }
+
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: trpc.parties.list.queryKey({ companyId }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: trpc.inventory.listItems.queryKey({ companyId }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: trpc.inventory.listStockBalances.queryKey({ companyId }),
+        }),
+      ])
       setLabourEmployeeId('')
+      setFinishedItemId('')
       setBatchNo('')
+      setBatchByRowKey({})
       setNotes('')
       toast.success('Production recorded.')
     } catch (error) {
       toastActionError(error, 'Could not record production')
+    } finally {
+      setIsRecording(false)
     }
   }
 
@@ -239,7 +618,7 @@ export function ManufacturingProductionPanel() {
                 .
               </>
             ) : (
-              'Select a process to calculate material issue, labour, and total production cost.'
+              'Select a process and choose batch numbers for raw materials and packaging items.'
             )}
           </CardDescription>
         </CardHeader>
@@ -257,7 +636,7 @@ export function ManufacturingProductionPanel() {
               </div>
               <div className="flex flex-col gap-1.5 sm:col-span-2">
                 <Label htmlFor="prod-process">Process</Label>
-                <Select onValueChange={setProcessId} value={processId}>
+                <Select onValueChange={handleSelectProcess} value={processId}>
                   <SelectTrigger className="w-full" id="prod-process">
                     <SelectValue placeholder="Select process" />
                   </SelectTrigger>
@@ -291,6 +670,41 @@ export function ManufacturingProductionPanel() {
 
             <div className="grid gap-3 sm:grid-cols-4">
               <div className="flex flex-col gap-1.5">
+                <Label htmlFor="prod-finished-item">Finished good item</Label>
+                <Select
+                  onValueChange={setFinishedItemId}
+                  value={finishedItemId}
+                >
+                  <SelectTrigger className="w-full" id="prod-finished-item">
+                    <SelectValue placeholder="Select finished good (optional)" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {finishedGoodItems.length === 0 ? (
+                        <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                          No Finished Goods items found
+                        </div>
+                      ) : (
+                        finishedGoodItems.map((item) => (
+                          <SelectItem key={item.id} value={item.id}>
+                            {item.name}
+                          </SelectItem>
+                        ))
+                      )}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="prod-batch">Finished batch no</Label>
+                <Input
+                  id="prod-batch"
+                  onChange={(event) => setBatchNo(event.target.value)}
+                  placeholder="Optional"
+                  value={batchNo}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
                 <Label htmlFor="prod-labour-employee">Labour</Label>
                 <Select
                   onValueChange={setLabourEmployeeId}
@@ -317,15 +731,6 @@ export function ManufacturingProductionPanel() {
                 </Select>
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="prod-batch">Batch no</Label>
-                <Input
-                  id="prod-batch"
-                  onChange={(event) => setBatchNo(event.target.value)}
-                  placeholder="Optional"
-                  value={batchNo}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5 sm:col-span-2">
                 <Label htmlFor="prod-notes">Notes</Label>
                 <Input
                   id="prod-notes"
@@ -336,12 +741,144 @@ export function ManufacturingProductionPanel() {
               </div>
             </div>
 
+            {selectedProcess && computedFormulaRows.length > 0 ? (
+              <div className="overflow-x-auto rounded-md border border-border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-28">Type</TableHead>
+                      <TableHead className="min-w-44">Item name</TableHead>
+                      <TableHead className="w-28 text-right">
+                        Required qty
+                      </TableHead>
+                      <TableHead className="min-w-60">Item batch no</TableHead>
+                      <TableHead className="w-28 text-right">Rate</TableHead>
+                      <TableHead className="min-w-40">
+                        Remaining stock
+                      </TableHead>
+                      <TableHead className="w-28 text-right">Cost</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {computedFormulaRows.map((row) => {
+                      const isShort =
+                        row.remainingAfter !== null && row.remainingAfter < 0
+                      return (
+                        <TableRow key={row.rowKey}>
+                          <TableCell>
+                            <Badge variant="outline">
+                              {row.kind === 'raw'
+                                ? 'Raw material'
+                                : 'Packaging'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="font-medium">
+                            {row.itemName}
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            {formatQty(row.requiredQty)}{' '}
+                            <span className="text-xs text-muted-foreground">
+                              {row.unit}
+                            </span>
+                          </TableCell>
+                          <TableCell>
+                            <Select
+                              onValueChange={(val) =>
+                                setBatchByRowKey((current) => ({
+                                  ...current,
+                                  [row.rowKey]: val,
+                                }))
+                              }
+                              value={row.selectedBatchNo}
+                            >
+                              <SelectTrigger className="w-full min-w-52">
+                                <SelectValue
+                                  placeholder={
+                                    row.hasSelectableBatches
+                                      ? `Select batch for ${row.itemName}`
+                                      : 'No stock batch'
+                                  }
+                                />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectGroup>
+                                  {row.availableBatches.length === 0 ? (
+                                    <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                                      No batches found
+                                    </div>
+                                  ) : (
+                                    row.availableBatches.map((batch) => {
+                                      const rate =
+                                        Number(batch.purchaseRate || 0) > 0
+                                          ? (batch.purchaseRate ?? '0.00')
+                                          : (row.item?.purchaseRate ?? '0.00')
+                                      return (
+                                        <SelectItem
+                                          key={batch.batchNo}
+                                          value={batch.batchNo}
+                                        >
+                                          {batch.batchNo} — {batch.stockQty}{' '}
+                                          {row.unit} · {formatInr(rate)}
+                                        </SelectItem>
+                                      )
+                                    })
+                                  )}
+                                </SelectGroup>
+                              </SelectContent>
+                            </Select>
+                          </TableCell>
+                          <TableCell className="text-right font-mono text-xs tabular-nums">
+                            {formatInr(row.unitRate)}
+                          </TableCell>
+                          <TableCell className="text-xs tabular-nums">
+                            {row.selectedBatch &&
+                            row.availableStock !== null &&
+                            row.remainingAfter !== null ? (
+                              isShort ? (
+                                <span className="font-medium text-destructive">
+                                  Short ({formatQty(row.availableStock)}{' '}
+                                  {row.unit} left)
+                                </span>
+                              ) : (
+                                <span className="text-muted-foreground">
+                                  {formatQty(row.availableStock)} {'->'}{' '}
+                                  <span className="font-medium text-foreground">
+                                    {formatQty(row.remainingAfter)} {row.unit}
+                                  </span>
+                                </span>
+                              )
+                            ) : (
+                              <span className="text-muted-foreground">
+                                {row.hasSelectableBatches
+                                  ? 'Select batch'
+                                  : 'No batch stock'}
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right font-mono font-medium tabular-nums">
+                            {formatInr(row.rowCost)}
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            ) : null}
+
             {selectedProcess ? (
-              <div className="grid gap-3 rounded-md border border-border bg-muted/30 p-3 text-xs sm:grid-cols-4">
+              <div className="grid gap-3 rounded-md border border-border bg-muted/30 p-3 text-xs sm:grid-cols-5">
                 <div>
                   <span className="text-muted-foreground">Finished good</span>
-                  <p className="font-medium">
-                    {selectedProcess.finishedItemName || '—'}
+                  <p className="font-medium">{resolvedFinishedItemName}</p>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Finished batch</span>
+                  <p className="font-mono font-medium">
+                    {batchNo.trim() || '—'}
+                    {selectedFinishedItem
+                      ? ` (+${formatQty(targetQty)} ${selectedFinishedItem.baseUnit})`
+                      : ''}
                   </p>
                 </div>
                 <div>
@@ -359,7 +896,7 @@ export function ManufacturingProductionPanel() {
                 <div>
                   <span className="text-muted-foreground">Total cost</span>
                   <p className="font-mono font-semibold">
-                    {formatInr(scaledTotal)}
+                    {formatInr(scaledTotal)} ({formatInr(costPerUnit)} / unit)
                   </p>
                 </div>
               </div>
@@ -370,9 +907,9 @@ export function ManufacturingProductionPanel() {
             ) : null}
 
             <div className="flex justify-end">
-              <Button disabled={createParty.isPending} type="submit">
+              <Button disabled={isRecording} type="submit">
                 <PlusIcon data-icon="inline-start" />
-                {createParty.isPending ? 'Saving…' : 'Record production'}
+                {isRecording ? 'Saving…' : 'Record production'}
               </Button>
             </div>
           </form>
@@ -394,6 +931,7 @@ export function ManufacturingProductionPanel() {
                 <TableHead>Date</TableHead>
                 <TableHead>Process</TableHead>
                 <TableHead>Finished good</TableHead>
+                <TableHead>Item batches</TableHead>
                 <TableHead>Labour</TableHead>
                 <TableHead>Batch no</TableHead>
                 <TableHead className="text-right">Qty</TableHead>
@@ -407,7 +945,7 @@ export function ManufacturingProductionPanel() {
                 <TableRow>
                   <TableCell
                     className="py-10 text-center text-muted-foreground"
-                    colSpan={9}
+                    colSpan={10}
                   >
                     No production entries yet.
                   </TableCell>
@@ -415,6 +953,16 @@ export function ManufacturingProductionPanel() {
               ) : (
                 productions.map((row) => {
                   const data = parseProductionData(row)
+                  const batchSummary =
+                    data.consumedBatches.length > 0
+                      ? data.consumedBatches
+                          .map((entry) =>
+                            entry.batchNo
+                              ? `${entry.itemName} [${entry.batchNo}: ${entry.qty} ${entry.unit}]`
+                              : `${entry.itemName} [${entry.qty} ${entry.unit}]`,
+                          )
+                          .join(', ')
+                      : '—'
                   return (
                     <TableRow key={row.id}>
                       <TableCell className="font-mono text-xs">
@@ -424,6 +972,9 @@ export function ManufacturingProductionPanel() {
                         {data.processName}
                       </TableCell>
                       <TableCell>{data.finishedItemName || '—'}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">
+                        {batchSummary}
+                      </TableCell>
                       <TableCell>{data.labourEmployeeName || '—'}</TableCell>
                       <TableCell className="font-mono text-xs">
                         {data.batchNo || '—'}
