@@ -591,18 +591,6 @@ export function ManufacturingProcessPanel() {
                   />
                 </div>
               </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/50 px-3 py-2.5 text-sm font-medium">
-                <span>
-                  Total finished good cost ({formatInr(costPerUnit)} / unit)
-                </span>
-                <div className="flex items-center gap-6 font-mono tabular-nums">
-                  <span className="text-muted-foreground">
-                    Labour: {formatInr(labourNum)}
-                  </span>
-                  <span className="font-semibold">{formatInr(totalCost)}</span>
-                </div>
-              </div>
             </div>
 
             {formError ? (
@@ -645,7 +633,6 @@ export function ManufacturingProcessPanel() {
                 <TableHead>Qty</TableHead>
                 <TableHead>Packaging material</TableHead>
                 <TableHead className="text-right">Labour charge</TableHead>
-                <TableHead className="text-right">Total cost</TableHead>
                 <TableHead className="w-14" />
               </TableRow>
             </TableHeader>
@@ -654,7 +641,7 @@ export function ManufacturingProcessPanel() {
                 <TableRow>
                   <TableCell
                     className="py-10 text-center text-muted-foreground"
-                    colSpan={7}
+                    colSpan={6}
                   >
                     No manufacturing processes saved yet.
                   </TableCell>
@@ -690,9 +677,6 @@ export function ManufacturingProcessPanel() {
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
                         {formatInr(data.labourCharge)}
-                      </TableCell>
-                      <TableCell className="text-right font-semibold tabular-nums">
-                        {formatInr(data.totalCost)}
                       </TableCell>
                       <TableCell>
                         <Button
