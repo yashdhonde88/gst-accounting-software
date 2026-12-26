@@ -13,6 +13,8 @@ export type PartyType =
   | 'income'
   | 'bank_loan'
   | 'employee'
+  | 'mfg_process'
+  | 'mfg_production'
 
 export type PartyContactFields = {
   pan?: string

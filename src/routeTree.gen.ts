@@ -61,6 +61,8 @@ import { Route as ToolsPaymentReminderRouteImport } from './routes/tools/payment
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiTrpcSplatRouteImport } from './routes/api.trpc.$'
 import { Route as AppAccountingJournalRouteImport } from './routes/app/accounting/journal'
+import { Route as AppManufacturingProcessRouteImport } from './routes/app/manufacturing/process'
+import { Route as AppManufacturingProductionRouteImport } from './routes/app/manufacturing/production'
 import { Route as AppMastersChartOfAccountsRouteImport } from './routes/app/masters/chart-of-accounts'
 import { Route as AppMastersCompaniesRouteImport } from './routes/app/masters/companies'
 import { Route as AppMastersCompanyProfileRouteImport } from './routes/app/masters/company-profile'
@@ -348,6 +350,17 @@ const AppAccountingJournalRoute = AppAccountingJournalRouteImport.update({
   path: '/accounting/journal',
   getParentRoute: () => AppRoute,
 } as any)
+const AppManufacturingProcessRoute = AppManufacturingProcessRouteImport.update({
+  id: '/manufacturing/process',
+  path: '/manufacturing/process',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppManufacturingProductionRoute =
+  AppManufacturingProductionRouteImport.update({
+    id: '/manufacturing/production',
+    path: '/manufacturing/production',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppMastersChartOfAccountsRoute =
   AppMastersChartOfAccountsRouteImport.update({
     id: '/masters/chart-of-accounts',
@@ -516,6 +529,8 @@ export interface FileRoutesByFullPath {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/app/accounting/journal': typeof AppAccountingJournalRoute
+  '/app/manufacturing/process': typeof AppManufacturingProcessRoute
+  '/app/manufacturing/production': typeof AppManufacturingProductionRoute
   '/app/masters/chart-of-accounts': typeof AppMastersChartOfAccountsRoute
   '/app/masters/companies': typeof AppMastersCompaniesRoute
   '/app/masters/company-profile': typeof AppMastersCompanyProfileRoute
@@ -590,6 +605,8 @@ export interface FileRoutesByTo {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/app/accounting/journal': typeof AppAccountingJournalRoute
+  '/app/manufacturing/process': typeof AppManufacturingProcessRoute
+  '/app/manufacturing/production': typeof AppManufacturingProductionRoute
   '/app/masters/chart-of-accounts': typeof AppMastersChartOfAccountsRoute
   '/app/masters/companies': typeof AppMastersCompaniesRoute
   '/app/masters/company-profile': typeof AppMastersCompanyProfileRoute
@@ -667,6 +684,8 @@ export interface FileRoutesById {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/app/accounting/journal': typeof AppAccountingJournalRoute
+  '/app/manufacturing/process': typeof AppManufacturingProcessRoute
+  '/app/manufacturing/production': typeof AppManufacturingProductionRoute
   '/app/masters/chart-of-accounts': typeof AppMastersChartOfAccountsRoute
   '/app/masters/companies': typeof AppMastersCompaniesRoute
   '/app/masters/company-profile': typeof AppMastersCompanyProfileRoute
@@ -745,6 +764,8 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/trpc/$'
     | '/app/accounting/journal'
+    | '/app/manufacturing/process'
+    | '/app/manufacturing/production'
     | '/app/masters/chart-of-accounts'
     | '/app/masters/companies'
     | '/app/masters/company-profile'
@@ -819,6 +840,8 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/trpc/$'
     | '/app/accounting/journal'
+    | '/app/manufacturing/process'
+    | '/app/manufacturing/production'
     | '/app/masters/chart-of-accounts'
     | '/app/masters/companies'
     | '/app/masters/company-profile'
@@ -895,6 +918,8 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/trpc/$'
     | '/app/accounting/journal'
+    | '/app/manufacturing/process'
+    | '/app/manufacturing/production'
     | '/app/masters/chart-of-accounts'
     | '/app/masters/companies'
     | '/app/masters/company-profile'
@@ -1326,6 +1351,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAccountingJournalRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/manufacturing/process': {
+      id: '/app/manufacturing/process'
+      path: '/manufacturing/process'
+      fullPath: '/app/manufacturing/process'
+      preLoaderRoute: typeof AppManufacturingProcessRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/manufacturing/production': {
+      id: '/app/manufacturing/production'
+      path: '/manufacturing/production'
+      fullPath: '/app/manufacturing/production'
+      preLoaderRoute: typeof AppManufacturingProductionRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/masters/chart-of-accounts': {
       id: '/app/masters/chart-of-accounts'
       path: '/masters/chart-of-accounts'
@@ -1538,6 +1577,8 @@ interface AppRouteChildren {
   AppSalesRoute: typeof AppSalesRouteWithChildren
   AppSettingsRoute: typeof AppSettingsRoute
   AppAccountingJournalRoute: typeof AppAccountingJournalRoute
+  AppManufacturingProcessRoute: typeof AppManufacturingProcessRoute
+  AppManufacturingProductionRoute: typeof AppManufacturingProductionRoute
   AppMastersChartOfAccountsRoute: typeof AppMastersChartOfAccountsRoute
   AppMastersCompaniesRoute: typeof AppMastersCompaniesRoute
   AppMastersCompanyProfileRoute: typeof AppMastersCompanyProfileRoute
@@ -1568,6 +1609,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppSalesRoute: AppSalesRouteWithChildren,
   AppSettingsRoute: AppSettingsRoute,
   AppAccountingJournalRoute: AppAccountingJournalRoute,
+  AppManufacturingProcessRoute: AppManufacturingProcessRoute,
+  AppManufacturingProductionRoute: AppManufacturingProductionRoute,
   AppMastersChartOfAccountsRoute: AppMastersChartOfAccountsRoute,
   AppMastersCompaniesRoute: AppMastersCompaniesRoute,
   AppMastersCompanyProfileRoute: AppMastersCompanyProfileRoute,

@@ -128,7 +128,10 @@ export function PartiesPanel({
   }, [openingBalancesQuery.data])
 
   const parties = partiesQuery.data.filter(
-    (party) => party.partyType !== 'employee',
+    (party) =>
+      party.partyType !== 'employee' &&
+      party.partyType !== 'mfg_process' &&
+      party.partyType !== 'mfg_production',
   )
   const filtered = parties.filter((party) => {
     const matchesFilter = filter === 'all' || party.partyType === filter

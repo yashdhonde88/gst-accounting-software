@@ -8,14 +8,17 @@ import {
   Building2Icon,
   CalendarCheckIcon,
   ClipboardListIcon,
+  CogIcon,
   CuboidIcon,
   DatabaseIcon,
+  FactoryIcon,
   FileBarChartIcon,
   FileSignatureIcon,
   FileTextIcon,
   IdCardIcon,
   LayoutDashboardIcon,
   ListTreeIcon,
+  PackageCheckIcon,
   ReceiptIcon,
   ReceiptIndianRupeeIcon,
   ScanTextIcon,
@@ -50,6 +53,8 @@ export type AppNavPath =
   | '/app/purchases'
   | '/app/purchase-orders'
   | '/app/purchase-grns'
+  | '/app/manufacturing/process'
+  | '/app/manufacturing/production'
   | '/app/accounts'
   | '/app/payments'
   | '/app/bank-reconciliation'
@@ -146,6 +151,23 @@ export const appNav: Array<AppNavSection> = [
         label: 'Purchase orders',
         path: '/app/purchase-orders',
         icon: ClipboardListIcon,
+      },
+    ],
+  },
+  {
+    kind: 'group',
+    label: 'Manufacturing',
+    icon: FactoryIcon,
+    items: [
+      {
+        label: 'Process',
+        path: '/app/manufacturing/process',
+        icon: CogIcon,
+      },
+      {
+        label: 'Production',
+        path: '/app/manufacturing/production',
+        icon: PackageCheckIcon,
       },
     ],
   },
