@@ -766,7 +766,8 @@ function VoucherEntryForm({
       uqc: uqcForUnit(item.baseUnit),
       itemGroup:
         item.conversionFactor === 'Raw Material' ||
-        item.conversionFactor === 'Finished Goods'
+        item.conversionFactor === 'Finished Goods' ||
+        item.conversionFactor === 'Packaging Material'
           ? item.conversionFactor
           : 'Raw Material',
       batchNo: '',
@@ -1919,6 +1920,9 @@ function VoucherEntryForm({
                                   </SelectItem>
                                   <SelectItem value="Finished Goods">
                                     Finished Goods
+                                  </SelectItem>
+                                  <SelectItem value="Packaging Material">
+                                    Packaging Material
                                   </SelectItem>
                                 </SelectGroup>
                               </SelectContent>
