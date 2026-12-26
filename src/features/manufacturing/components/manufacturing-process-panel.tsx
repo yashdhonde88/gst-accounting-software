@@ -426,24 +426,18 @@ export function ManufacturingProcessPanel() {
                 <TableHeader>
                   <TableRow>
                     <TableHead className="min-w-28">Process name</TableHead>
-                    <TableHead className="min-w-48">Item name</TableHead>
-                    <TableHead className="w-24 min-w-24">Qty</TableHead>
-                    <TableHead className="min-w-85">
-                      Packaging material
-                    </TableHead>
-                    <TableHead className="w-36 min-w-32">
-                      Labour charge
-                    </TableHead>
-                    <TableHead className="w-24 min-w-24" />
+                    <TableHead className="min-w-52">Item name</TableHead>
+                    <TableHead className="w-28 min-w-24">Qty</TableHead>
+                    <TableHead className="w-12" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {computedRows.map((row, index) => (
                     <TableRow key={row.key}>
-                      <TableCell className="align-top pt-3 text-xs text-muted-foreground">
+                      <TableCell className="text-xs text-muted-foreground">
                         {processName.trim() || `Step ${index + 1}`}
                       </TableCell>
-                      <TableCell className="align-top">
+                      <TableCell>
                         <Select
                           onValueChange={(val) => selectRawItem(row.key, val)}
                           value={row.itemId}
@@ -468,7 +462,7 @@ export function ManufacturingProcessPanel() {
                           </SelectContent>
                         </Select>
                       </TableCell>
-                      <TableCell className="align-top">
+                      <TableCell>
                         <Input
                           className="w-full tabular-nums"
                           inputMode="decimal"
@@ -478,113 +472,7 @@ export function ManufacturingProcessPanel() {
                           value={row.qty}
                         />
                       </TableCell>
-                      {index === 0 ? (
-                        <TableCell
-                          className="align-top"
-                          rowSpan={computedRows.length}
-                        >
-                          <div className="flex flex-col gap-2">
-                            {computedPackagingRows.map((pkg) => (
-                              <div
-                                className="grid grid-cols-[minmax(10rem,1fr)_4.5rem_3.5rem_2rem] items-center gap-2"
-                                key={pkg.key}
-                              >
-                                <Select
-                                  onValueChange={(val) =>
-                                    selectPackagingItem(pkg.key, val)
-                                  }
-                                  value={pkg.itemId}
-                                >
-                                  <SelectTrigger className="w-full">
-                                    <SelectValue placeholder="Select packaging" />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    <SelectGroup>
-                                      {packagingMaterialItems.length === 0 ? (
-                                        <div className="px-2 py-1.5 text-xs text-muted-foreground">
-                                          No Packaging Material items
-                                        </div>
-                                      ) : (
-                                        packagingMaterialItems.map((item) => (
-                                          <SelectItem
-                                            key={item.id}
-                                            value={item.id}
-                                          >
-                                            {item.name}
-                                          </SelectItem>
-                                        ))
-                                      )}
-                                    </SelectGroup>
-                                  </SelectContent>
-                                </Select>
-                                <Input
-                                  className="w-full tabular-nums"
-                                  inputMode="decimal"
-                                  onChange={(event) =>
-                                    updatePackagingRow(pkg.key, {
-                                      qty: event.target.value,
-                                    })
-                                  }
-                                  placeholder="Qty"
-                                  value={pkg.qty}
-                                />
-                                <span className="truncate text-xs text-muted-foreground">
-                                  {pkg.unit || '—'}
-                                </span>
-                                {packagingItems.length > 1 ? (
-                                  <Button
-                                    onClick={() =>
-                                      setPackagingItems((current) =>
-                                        current.filter(
-                                          (entry) => entry.key !== pkg.key,
-                                        ),
-                                      )
-                                    }
-                                    size="icon-sm"
-                                    type="button"
-                                    variant="ghost"
-                                  >
-                                    <Trash2Icon className="text-destructive" />
-                                  </Button>
-                                ) : (
-                                  <span />
-                                )}
-                              </div>
-                            ))}
-                            <Button
-                              className="h-7 w-fit justify-start gap-1 px-2 text-xs text-muted-foreground"
-                              onClick={() =>
-                                setPackagingItems((current) => [
-                                  ...current,
-                                  createEmptyRawItem(),
-                                ])
-                              }
-                              type="button"
-                              variant="ghost"
-                            >
-                              <PlusIcon className="size-3" />
-                              Add packaging
-                            </Button>
-                          </div>
-                        </TableCell>
-                      ) : null}
-                      {index === 0 ? (
-                        <TableCell
-                          className="align-top"
-                          rowSpan={computedRows.length}
-                        >
-                          <Input
-                            className="w-full tabular-nums"
-                            inputMode="decimal"
-                            onChange={(event) =>
-                              setLabourCharge(event.target.value)
-                            }
-                            placeholder="0.00"
-                            value={labourCharge}
-                          />
-                        </TableCell>
-                      ) : null}
-                      <TableCell className="align-top text-right">
+                      <TableCell className="text-right">
                         {rawItems.length > 1 ? (
                           <Button
                             onClick={() =>
@@ -603,7 +491,7 @@ export function ManufacturingProcessPanel() {
                     </TableRow>
                   ))}
                   <TableRow>
-                    <TableCell colSpan={6}>
+                    <TableCell colSpan={4}>
                       <Button
                         className="h-8 w-full justify-start gap-1.5 text-xs text-muted-foreground"
                         onClick={() =>
@@ -621,20 +509,120 @@ export function ManufacturingProcessPanel() {
                     </TableCell>
                   </TableRow>
                 </TableBody>
-                <TableFooter>
-                  <TableRow>
-                    <TableCell colSpan={4}>
-                      Total finished good cost ({formatInr(costPerUnit)} / unit)
-                    </TableCell>
-                    <TableCell className="font-mono tabular-nums">
-                      {formatInr(labourNum)}
-                    </TableCell>
-                    <TableCell className="text-right font-mono font-semibold tabular-nums">
-                      {formatInr(totalCost)}
-                    </TableCell>
-                  </TableRow>
-                </TableFooter>
               </Table>
+
+              <div className="grid gap-4 border-t border-border p-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
+                <div className="flex flex-col gap-2">
+                  <Label className="text-xs font-medium text-muted-foreground">
+                    Packaging material
+                  </Label>
+                  {computedPackagingRows.map((pkg) => (
+                    <div
+                      className="grid grid-cols-[minmax(10rem,1fr)_5rem_4rem_2rem] items-center gap-2"
+                      key={pkg.key}
+                    >
+                      <Select
+                        onValueChange={(val) =>
+                          selectPackagingItem(pkg.key, val)
+                        }
+                        value={pkg.itemId}
+                      >
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Select packaging" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {packagingMaterialItems.length === 0 ? (
+                              <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                                No Packaging Material items
+                              </div>
+                            ) : (
+                              packagingMaterialItems.map((item) => (
+                                <SelectItem key={item.id} value={item.id}>
+                                  {item.name}
+                                </SelectItem>
+                              ))
+                            )}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                      <Input
+                        className="w-full tabular-nums"
+                        inputMode="decimal"
+                        onChange={(event) =>
+                          updatePackagingRow(pkg.key, {
+                            qty: event.target.value,
+                          })
+                        }
+                        placeholder="Qty"
+                        value={pkg.qty}
+                      />
+                      <span className="truncate text-xs text-muted-foreground">
+                        {pkg.unit || '—'}
+                      </span>
+                      {packagingItems.length > 1 ? (
+                        <Button
+                          onClick={() =>
+                            setPackagingItems((current) =>
+                              current.filter((entry) => entry.key !== pkg.key),
+                            )
+                          }
+                          size="icon-sm"
+                          type="button"
+                          variant="ghost"
+                        >
+                          <Trash2Icon className="text-destructive" />
+                        </Button>
+                      ) : (
+                        <span />
+                      )}
+                    </div>
+                  ))}
+                  <Button
+                    className="h-7 w-fit justify-start gap-1 px-2 text-xs text-muted-foreground"
+                    onClick={() =>
+                      setPackagingItems((current) => [
+                        ...current,
+                        createEmptyRawItem(),
+                      ])
+                    }
+                    type="button"
+                    variant="ghost"
+                  >
+                    <PlusIcon className="size-3" />
+                    Add packaging
+                  </Button>
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <Label
+                    className="text-xs font-medium text-muted-foreground"
+                    htmlFor="mfg-labour-charge"
+                  >
+                    Labour charge
+                  </Label>
+                  <Input
+                    className="w-full tabular-nums"
+                    id="mfg-labour-charge"
+                    inputMode="decimal"
+                    onChange={(event) => setLabourCharge(event.target.value)}
+                    placeholder="0.00"
+                    value={labourCharge}
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/50 px-3 py-2.5 text-sm font-medium">
+                <span>
+                  Total finished good cost ({formatInr(costPerUnit)} / unit)
+                </span>
+                <div className="flex items-center gap-6 font-mono tabular-nums">
+                  <span className="text-muted-foreground">
+                    Labour: {formatInr(labourNum)}
+                  </span>
+                  <span className="font-semibold">{formatInr(totalCost)}</span>
+                </div>
+              </div>
             </div>
 
             {formError ? (
