@@ -63,10 +63,27 @@ export type ManufacturingProcessData = {
   finishedItemName: string
   finishedQty: string
   rawItems: Array<ProcessRawItem>
+  packagingItems: Array<ProcessRawItem>
   labourCharge: string
   materialCost: string
   totalCost: string
   costPerUnit: string
+}
+
+function parseItemRows(raw: unknown): Array<ProcessRawItem> {
+  if (!Array.isArray(raw)) return []
+  return raw.map((entry) => {
+    const row = entry as Record<string, unknown>
+    return {
+      key: String(row.key ?? crypto.randomUUID()),
+      itemId: String(row.itemId ?? ''),
+      itemName: String(row.itemName ?? ''),
+      qty: String(row.qty ?? '1'),
+      unit: String(row.unit ?? ''),
+      rate: String(row.rate ?? '0.00'),
+      amount: String(row.amount ?? '0.00'),
+    }
+  })
 }
 
 export function parseProcessData(party: PartyRecord): ManufacturingProcessData {
@@ -75,26 +92,15 @@ export function parseProcessData(party: PartyRecord): ManufacturingProcessData {
       string,
       unknown
     >
-    const rawItems = Array.isArray(parsed.rawItems)
-      ? parsed.rawItems.map((entry) => {
-          const row = entry as Record<string, unknown>
-          return {
-            key: String(row.key ?? crypto.randomUUID()),
-            itemId: String(row.itemId ?? ''),
-            itemName: String(row.itemName ?? ''),
-            qty: String(row.qty ?? '1'),
-            unit: String(row.unit ?? ''),
-            rate: String(row.rate ?? '0.00'),
-            amount: String(row.amount ?? '0.00'),
-          }
-        })
-      : []
+    const rawItems = parseItemRows(parsed.rawItems)
+    const packagingItems = parseItemRows(parsed.packagingItems)
     return {
       processName: String(parsed.processName ?? party.name),
       finishedItemId: String(parsed.finishedItemId ?? ''),
       finishedItemName: String(parsed.finishedItemName ?? ''),
       finishedQty: String(parsed.finishedQty ?? '1'),
       rawItems,
+      packagingItems,
       labourCharge: String(parsed.labourCharge ?? '0.00'),
       materialCost: String(parsed.materialCost ?? '0.00'),
       totalCost: String(parsed.totalCost ?? party.creditLimit ?? '0.00'),
@@ -107,6 +113,7 @@ export function parseProcessData(party: PartyRecord): ManufacturingProcessData {
       finishedItemName: '',
       finishedQty: '1',
       rawItems: [],
+      packagingItems: [],
       labourCharge: '0.00',
       materialCost: '0.00',
       totalCost: party.creditLimit ?? '0.00',
@@ -139,6 +146,12 @@ export function ManufacturingProcessPanel() {
   const isSaving = createParty.isPending || updateParty.isPending
 
   const items = itemsQuery.data
+  const rawMaterialItems = items.filter(
+    (item) => item.conversionFactor === 'Raw Material',
+  )
+  const packagingMaterialItems = items.filter(
+    (item) => item.conversionFactor === 'Packaging Material',
+  )
   const processes = partiesQuery.data.filter(
     (party) => party.partyType === 'mfg_process',
   )
@@ -150,6 +163,9 @@ export function ManufacturingProcessPanel() {
   const [rawItems, setRawItems] = React.useState<Array<ProcessRawItem>>([
     createEmptyRawItem(),
   ])
+  const [packagingItems, setPackagingItems] = React.useState<
+    Array<ProcessRawItem>
+  >([createEmptyRawItem()])
   const [labourCharge, setLabourCharge] = React.useState('0.00')
   const [formError, setFormError] = React.useState<string | null>(null)
 
@@ -168,9 +184,32 @@ export function ManufacturingProcessPanel() {
     })
   }, [rawItems])
 
+  const computedPackagingRows = React.useMemo(() => {
+    return packagingItems.map((row) => {
+      const qtyNum = Number(row.qty || 0)
+      const rateNum = Number(row.rate || 0)
+      const amt =
+        Number.isFinite(qtyNum) && Number.isFinite(rateNum)
+          ? qtyNum * rateNum
+          : 0
+      return {
+        ...row,
+        amount: amt.toFixed(2),
+      }
+    })
+  }, [packagingItems])
+
   const materialCost = React.useMemo(() => {
-    return computedRows.reduce((sum, row) => sum + Number(row.amount || 0), 0)
-  }, [computedRows])
+    const rawSum = computedRows.reduce(
+      (sum, row) => sum + Number(row.amount || 0),
+      0,
+    )
+    const pkgSum = computedPackagingRows.reduce(
+      (sum, row) => sum + Number(row.amount || 0),
+      0,
+    )
+    return rawSum + pkgSum
+  }, [computedPackagingRows, computedRows])
 
   const labourNum = Number(labourCharge || 0)
   const totalCost = materialCost + (Number.isFinite(labourNum) ? labourNum : 0)
@@ -187,9 +226,26 @@ export function ManufacturingProcessPanel() {
   }
 
   function selectRawItem(key: string, itemId: string) {
-    const matched = items.find((entry) => entry.id === itemId)
+    const matched = rawMaterialItems.find((entry) => entry.id === itemId)
     if (!matched) return
     updateRawRow(key, {
+      itemId: matched.id,
+      itemName: matched.name,
+      unit: matched.baseUnit,
+      rate: matched.purchaseRate || '0.00',
+    })
+  }
+
+  function updatePackagingRow(key: string, patch: Partial<ProcessRawItem>) {
+    setPackagingItems((current) =>
+      current.map((row) => (row.key === key ? { ...row, ...patch } : row)),
+    )
+  }
+
+  function selectPackagingItem(key: string, itemId: string) {
+    const matched = packagingMaterialItems.find((entry) => entry.id === itemId)
+    if (!matched) return
+    updatePackagingRow(key, {
       itemId: matched.id,
       itemName: matched.name,
       unit: matched.baseUnit,
@@ -203,6 +259,7 @@ export function ManufacturingProcessPanel() {
     setFinishedItemId('')
     setFinishedQty('1')
     setRawItems([createEmptyRawItem()])
+    setPackagingItems([createEmptyRawItem()])
     setLabourCharge('0.00')
     setFormError(null)
   }
@@ -215,6 +272,11 @@ export function ManufacturingProcessPanel() {
     setFinishedQty(data.finishedQty)
     setRawItems(
       data.rawItems.length > 0 ? data.rawItems : [createEmptyRawItem()],
+    )
+    setPackagingItems(
+      data.packagingItems.length > 0
+        ? data.packagingItems
+        : [createEmptyRawItem()],
     )
     setLabourCharge(data.labourCharge)
     setFormError(null)
@@ -237,8 +299,9 @@ export function ManufacturingProcessPanel() {
     }
     const validRaw = computedRows.filter((row) => row.itemId)
     if (validRaw.length === 0) {
-      return failForm(setFormError, 'Select at least one issued item.')
+      return failForm(setFormError, 'Select at least one raw material item.')
     }
+    const validPackaging = computedPackagingRows.filter((row) => row.itemId)
 
     const finishedItem = items.find((entry) => entry.id === finishedItemId)
     const data: ManufacturingProcessData = {
@@ -247,6 +310,7 @@ export function ManufacturingProcessPanel() {
       finishedItemName: finishedItem?.name ?? '',
       finishedQty: finishedQty.trim() || '1',
       rawItems: validRaw,
+      packagingItems: validPackaging,
       labourCharge: (Number.isFinite(labourNum) ? labourNum : 0).toFixed(2),
       materialCost: materialCost.toFixed(2),
       totalCost: totalCost.toFixed(2),
@@ -364,7 +428,7 @@ export function ManufacturingProcessPanel() {
                     <TableHead>Process name</TableHead>
                     <TableHead>Item name</TableHead>
                     <TableHead className="w-28">Qty</TableHead>
-                    <TableHead className="text-right">Item issue</TableHead>
+                    <TableHead>Packaging material</TableHead>
                     <TableHead className="w-36">Labour charge</TableHead>
                     <TableHead className="w-12" />
                   </TableRow>
@@ -381,15 +445,21 @@ export function ManufacturingProcessPanel() {
                           value={row.itemId}
                         >
                           <SelectTrigger className="w-full min-w-44">
-                            <SelectValue placeholder="Select item" />
+                            <SelectValue placeholder="Select raw material" />
                           </SelectTrigger>
                           <SelectContent>
                             <SelectGroup>
-                              {items.map((item) => (
-                                <SelectItem key={item.id} value={item.id}>
-                                  {item.name}
-                                </SelectItem>
-                              ))}
+                              {rawMaterialItems.length === 0 ? (
+                                <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                                  No Raw Material items found
+                                </div>
+                              ) : (
+                                rawMaterialItems.map((item) => (
+                                  <SelectItem key={item.id} value={item.id}>
+                                    {item.name}
+                                  </SelectItem>
+                                ))
+                              )}
                             </SelectGroup>
                           </SelectContent>
                         </Select>
@@ -404,11 +474,96 @@ export function ManufacturingProcessPanel() {
                           value={row.qty}
                         />
                       </TableCell>
-                      <TableCell className="text-right font-mono text-sm tabular-nums">
-                        {formatInr(row.amount)}
-                      </TableCell>
                       {index === 0 ? (
-                        <TableCell rowSpan={computedRows.length}>
+                        <TableCell
+                          className="align-top"
+                          rowSpan={computedRows.length + 1}
+                        >
+                          <div className="flex min-w-72 flex-col gap-2 py-1">
+                            {computedPackagingRows.map((pkg) => (
+                              <div
+                                className="flex items-center gap-1.5"
+                                key={pkg.key}
+                              >
+                                <Select
+                                  onValueChange={(val) =>
+                                    selectPackagingItem(pkg.key, val)
+                                  }
+                                  value={pkg.itemId}
+                                >
+                                  <SelectTrigger className="min-w-36 flex-1">
+                                    <SelectValue placeholder="Select packaging" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectGroup>
+                                      {packagingMaterialItems.length === 0 ? (
+                                        <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                                          No Packaging Material items
+                                        </div>
+                                      ) : (
+                                        packagingMaterialItems.map((item) => (
+                                          <SelectItem
+                                            key={item.id}
+                                            value={item.id}
+                                          >
+                                            {item.name}
+                                          </SelectItem>
+                                        ))
+                                      )}
+                                    </SelectGroup>
+                                  </SelectContent>
+                                </Select>
+                                <Input
+                                  className="w-16 tabular-nums"
+                                  inputMode="decimal"
+                                  onChange={(event) =>
+                                    updatePackagingRow(pkg.key, {
+                                      qty: event.target.value,
+                                    })
+                                  }
+                                  placeholder="Qty"
+                                  value={pkg.qty}
+                                />
+                                <span className="w-14 truncate text-xs text-muted-foreground">
+                                  {pkg.unit || '—'}
+                                </span>
+                                {packagingItems.length > 1 ? (
+                                  <Button
+                                    onClick={() =>
+                                      setPackagingItems((current) =>
+                                        current.filter(
+                                          (entry) => entry.key !== pkg.key,
+                                        ),
+                                      )
+                                    }
+                                    size="icon-sm"
+                                    type="button"
+                                    variant="ghost"
+                                  >
+                                    <Trash2Icon className="text-destructive" />
+                                  </Button>
+                                ) : null}
+                              </div>
+                            ))}
+                            <Button
+                              className="h-7 w-fit justify-start gap-1 px-2 text-xs text-muted-foreground"
+                              onClick={() =>
+                                setPackagingItems((current) => [
+                                  ...current,
+                                  createEmptyRawItem(),
+                                ])
+                              }
+                              type="button"
+                              variant="ghost"
+                            >
+                              <PlusIcon className="size-3" />
+                              Add packaging
+                            </Button>
+                          </div>
+                        </TableCell>
+                      ) : null}
+                      {index === 0 ? (
+                        <TableCell rowSpan={computedRows.length + 1}>
                           <Input
                             className="tabular-nums"
                             inputMode="decimal"
@@ -439,7 +594,7 @@ export function ManufacturingProcessPanel() {
                     </TableRow>
                   ))}
                   <TableRow>
-                    <TableCell colSpan={6}>
+                    <TableCell colSpan={3}>
                       <Button
                         className="h-8 w-full justify-start gap-1.5 text-xs text-muted-foreground"
                         onClick={() =>
@@ -455,15 +610,13 @@ export function ManufacturingProcessPanel() {
                         Add item
                       </Button>
                     </TableCell>
+                    <TableCell />
                   </TableRow>
                 </TableBody>
                 <TableFooter>
                   <TableRow>
-                    <TableCell colSpan={3}>
+                    <TableCell colSpan={4}>
                       Total finished good cost ({formatInr(costPerUnit)} / unit)
-                    </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
-                      {formatInr(materialCost)}
                     </TableCell>
                     <TableCell className="font-mono tabular-nums">
                       {formatInr(labourNum)}
@@ -514,7 +667,7 @@ export function ManufacturingProcessPanel() {
                 <TableHead>Process name</TableHead>
                 <TableHead>Item name</TableHead>
                 <TableHead>Qty</TableHead>
-                <TableHead className="text-right">Item issue</TableHead>
+                <TableHead>Packaging material</TableHead>
                 <TableHead className="text-right">Labour charge</TableHead>
                 <TableHead className="text-right">Total cost</TableHead>
                 <TableHead className="w-14" />
@@ -537,6 +690,15 @@ export function ManufacturingProcessPanel() {
                     (sum, row) => sum + Number(row.qty || 0),
                     0,
                   )
+                  const pkgSummary =
+                    data.packagingItems.length > 0
+                      ? data.packagingItems
+                          .map(
+                            (pkg) =>
+                              `${pkg.itemName} (${pkg.qty} ${pkg.unit || ''})`.trim(),
+                          )
+                          .join(', ')
+                      : '—'
                   return (
                     <TableRow key={proc.id}>
                       <TableCell className="font-medium">
@@ -547,8 +709,8 @@ export function ManufacturingProcessPanel() {
                           data.rawItems.map((r) => r.itemName).join(', ')}
                       </TableCell>
                       <TableCell className="tabular-nums">{totalQty}</TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {formatInr(data.materialCost)}
+                      <TableCell className="text-xs text-muted-foreground">
+                        {pkgSummary}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
                         {formatInr(data.labourCharge)}
