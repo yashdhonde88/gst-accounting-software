@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { useMutation, useQuery, useQueryClient, skipToken } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { PackageCheckIcon, PlusIcon } from 'lucide-react'
+import { PackageCheckIcon, PlusIcon, XIcon } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Badge } from '#/components/ui/badge.tsx'
@@ -342,6 +342,12 @@ export function ManufacturingProductionPanel() {
     'Finished good'
 
   function handleSelectProcess(nextProcessId: string) {
+    if (nextProcessId === '__clear__') {
+      setProcessId('')
+      setBatchByRowKey({})
+      setFinishedItemId('')
+      return
+    }
     setProcessId(nextProcessId)
     setBatchByRowKey({})
     const picked = processes.find((p) => p.id === nextProcessId)
@@ -636,26 +642,44 @@ export function ManufacturingProductionPanel() {
               </div>
               <div className="flex flex-col gap-1.5 sm:col-span-2">
                 <Label htmlFor="prod-process">Process</Label>
-                <Select onValueChange={handleSelectProcess} value={processId}>
-                  <SelectTrigger className="w-full" id="prod-process">
-                    <SelectValue placeholder="Select process" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {processes.map((proc) => {
-                        const data = parseProcessData(proc)
-                        return (
-                          <SelectItem key={proc.id} value={proc.id}>
-                            {data.processName}
-                            {data.finishedItemName
-                              ? ` (${data.finishedItemName})`
-                              : ''}
+                <div className="flex items-center gap-1">
+                  <Select onValueChange={handleSelectProcess} value={processId}>
+                    <SelectTrigger className="w-full" id="prod-process">
+                      <SelectValue placeholder="Select process" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {processId ? (
+                          <SelectItem value="__clear__">
+                            Clear selection
                           </SelectItem>
-                        )
-                      })}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
+                        ) : null}
+                        {processes.map((proc) => {
+                          const data = parseProcessData(proc)
+                          return (
+                            <SelectItem key={proc.id} value={proc.id}>
+                              {data.processName}
+                              {data.finishedItemName
+                                ? ` (${data.finishedItemName})`
+                                : ''}
+                            </SelectItem>
+                          )
+                        })}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                  {processId ? (
+                    <Button
+                      aria-label="Clear selected process"
+                      onClick={() => handleSelectProcess('__clear__')}
+                      size="icon-sm"
+                      type="button"
+                      variant="ghost"
+                    >
+                      <XIcon className="size-3.5 text-muted-foreground" />
+                    </Button>
+                  ) : null}
+                </div>
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="prod-qty">Produced qty</Label>
@@ -671,29 +695,49 @@ export function ManufacturingProductionPanel() {
             <div className="grid gap-3 sm:grid-cols-4">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="prod-finished-item">Finished good item</Label>
-                <Select
-                  onValueChange={setFinishedItemId}
-                  value={finishedItemId}
-                >
-                  <SelectTrigger className="w-full" id="prod-finished-item">
-                    <SelectValue placeholder="Select finished good (optional)" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {finishedGoodItems.length === 0 ? (
-                        <div className="px-2 py-1.5 text-xs text-muted-foreground">
-                          No Finished Goods items found
-                        </div>
-                      ) : (
-                        finishedGoodItems.map((item) => (
-                          <SelectItem key={item.id} value={item.id}>
-                            {item.name}
+                <div className="flex items-center gap-1">
+                  <Select
+                    onValueChange={(val) =>
+                      setFinishedItemId(val === '__clear__' ? '' : val)
+                    }
+                    value={finishedItemId}
+                  >
+                    <SelectTrigger className="w-full" id="prod-finished-item">
+                      <SelectValue placeholder="Select finished good (optional)" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {finishedItemId ? (
+                          <SelectItem value="__clear__">
+                            Clear selection
                           </SelectItem>
-                        ))
-                      )}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
+                        ) : null}
+                        {finishedGoodItems.length === 0 ? (
+                          <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                            No Finished Goods items found
+                          </div>
+                        ) : (
+                          finishedGoodItems.map((item) => (
+                            <SelectItem key={item.id} value={item.id}>
+                              {item.name}
+                            </SelectItem>
+                          ))
+                        )}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                  {finishedItemId ? (
+                    <Button
+                      aria-label="Clear finished good item"
+                      onClick={() => setFinishedItemId('')}
+                      size="icon-sm"
+                      type="button"
+                      variant="ghost"
+                    >
+                      <XIcon className="size-3.5 text-muted-foreground" />
+                    </Button>
+                  ) : null}
+                </div>
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="prod-batch">Finished batch no</Label>
@@ -706,29 +750,49 @@ export function ManufacturingProductionPanel() {
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="prod-labour-employee">Labour</Label>
-                <Select
-                  onValueChange={setLabourEmployeeId}
-                  value={labourEmployeeId}
-                >
-                  <SelectTrigger className="w-full" id="prod-labour-employee">
-                    <SelectValue placeholder="Select employee" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {employees.length === 0 ? (
-                        <div className="px-2 py-1.5 text-xs text-muted-foreground">
-                          No employees found
-                        </div>
-                      ) : (
-                        employees.map((employee) => (
-                          <SelectItem key={employee.id} value={employee.id}>
-                            {employee.name}
+                <div className="flex items-center gap-1">
+                  <Select
+                    onValueChange={(val) =>
+                      setLabourEmployeeId(val === '__clear__' ? '' : val)
+                    }
+                    value={labourEmployeeId}
+                  >
+                    <SelectTrigger className="w-full" id="prod-labour-employee">
+                      <SelectValue placeholder="Select employee" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {labourEmployeeId ? (
+                          <SelectItem value="__clear__">
+                            Clear selection
                           </SelectItem>
-                        ))
-                      )}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
+                        ) : null}
+                        {employees.length === 0 ? (
+                          <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                            No employees found
+                          </div>
+                        ) : (
+                          employees.map((employee) => (
+                            <SelectItem key={employee.id} value={employee.id}>
+                              {employee.name}
+                            </SelectItem>
+                          ))
+                        )}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                  {labourEmployeeId ? (
+                    <Button
+                      aria-label="Clear labour employee"
+                      onClick={() => setLabourEmployeeId('')}
+                      size="icon-sm"
+                      type="button"
+                      variant="ghost"
+                    >
+                      <XIcon className="size-3.5 text-muted-foreground" />
+                    </Button>
+                  ) : null}
+                </div>
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="prod-notes">Notes</Label>
@@ -782,50 +846,74 @@ export function ManufacturingProductionPanel() {
                             </span>
                           </TableCell>
                           <TableCell>
-                            <Select
-                              onValueChange={(val) =>
-                                setBatchByRowKey((current) => ({
-                                  ...current,
-                                  [row.rowKey]: val,
-                                }))
-                              }
-                              value={row.selectedBatchNo}
-                            >
-                              <SelectTrigger className="w-full min-w-52">
-                                <SelectValue
-                                  placeholder={
-                                    row.hasSelectableBatches
-                                      ? `Select batch for ${row.itemName}`
-                                      : 'No stock batch'
+                            <div className="flex items-center gap-1">
+                              <Select
+                                onValueChange={(val) =>
+                                  setBatchByRowKey((current) => ({
+                                    ...current,
+                                    [row.rowKey]:
+                                      val === '__clear__' ? '' : val,
+                                  }))
+                                }
+                                value={row.selectedBatchNo}
+                              >
+                                <SelectTrigger className="w-full min-w-52">
+                                  <SelectValue
+                                    placeholder={
+                                      row.hasSelectableBatches
+                                        ? `Select batch for ${row.itemName}`
+                                        : 'No stock batch'
+                                    }
+                                  />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectGroup>
+                                    {row.selectedBatchNo ? (
+                                      <SelectItem value="__clear__">
+                                        Clear selection
+                                      </SelectItem>
+                                    ) : null}
+                                    {row.availableBatches.length === 0 ? (
+                                      <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                                        No batches found
+                                      </div>
+                                    ) : (
+                                      row.availableBatches.map((batch) => {
+                                        const rate =
+                                          Number(batch.purchaseRate || 0) > 0
+                                            ? (batch.purchaseRate ?? '0.00')
+                                            : (row.item?.purchaseRate ?? '0.00')
+                                        return (
+                                          <SelectItem
+                                            key={batch.batchNo}
+                                            value={batch.batchNo}
+                                          >
+                                            {batch.batchNo} — {batch.stockQty}{' '}
+                                            {row.unit} · {formatInr(rate)}
+                                          </SelectItem>
+                                        )
+                                      })
+                                    )}
+                                  </SelectGroup>
+                                </SelectContent>
+                              </Select>
+                              {row.selectedBatchNo ? (
+                                <Button
+                                  aria-label={`Clear batch for ${row.itemName}`}
+                                  onClick={() =>
+                                    setBatchByRowKey((current) => ({
+                                      ...current,
+                                      [row.rowKey]: '',
+                                    }))
                                   }
-                                />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectGroup>
-                                  {row.availableBatches.length === 0 ? (
-                                    <div className="px-2 py-1.5 text-xs text-muted-foreground">
-                                      No batches found
-                                    </div>
-                                  ) : (
-                                    row.availableBatches.map((batch) => {
-                                      const rate =
-                                        Number(batch.purchaseRate || 0) > 0
-                                          ? (batch.purchaseRate ?? '0.00')
-                                          : (row.item?.purchaseRate ?? '0.00')
-                                      return (
-                                        <SelectItem
-                                          key={batch.batchNo}
-                                          value={batch.batchNo}
-                                        >
-                                          {batch.batchNo} — {batch.stockQty}{' '}
-                                          {row.unit} · {formatInr(rate)}
-                                        </SelectItem>
-                                      )
-                                    })
-                                  )}
-                                </SelectGroup>
-                              </SelectContent>
-                            </Select>
+                                  size="icon-sm"
+                                  type="button"
+                                  variant="ghost"
+                                >
+                                  <XIcon className="size-3.5 text-muted-foreground" />
+                                </Button>
+                              ) : null}
+                            </div>
                           </TableCell>
                           <TableCell className="text-right font-mono text-xs tabular-nums">
                             {formatInr(row.unitRate)}

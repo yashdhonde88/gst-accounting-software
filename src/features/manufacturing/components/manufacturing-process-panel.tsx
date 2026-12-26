@@ -5,6 +5,7 @@ import {
   PencilIcon,
   PlusIcon,
   Trash2Icon,
+  XIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -225,6 +226,15 @@ export function ManufacturingProcessPanel() {
   }
 
   function selectRawItem(key: string, itemId: string) {
+    if (itemId === '__clear__') {
+      updateRawRow(key, {
+        itemId: '',
+        itemName: '',
+        unit: '',
+        rate: '0.00',
+      })
+      return
+    }
     const matched = rawMaterialItems.find((entry) => entry.id === itemId)
     if (!matched) return
     updateRawRow(key, {
@@ -242,6 +252,15 @@ export function ManufacturingProcessPanel() {
   }
 
   function selectPackagingItem(key: string, itemId: string) {
+    if (itemId === '__clear__') {
+      updatePackagingRow(key, {
+        itemId: '',
+        itemName: '',
+        unit: '',
+        rate: '0.00',
+      })
+      return
+    }
     const matched = packagingMaterialItems.find((entry) => entry.id === itemId)
     if (!matched) return
     updatePackagingRow(key, {
@@ -417,29 +436,49 @@ export function ManufacturingProcessPanel() {
                         {processName.trim() || `Step ${index + 1}`}
                       </TableCell>
                       <TableCell>
-                        <Select
-                          onValueChange={(val) => selectRawItem(row.key, val)}
-                          value={row.itemId}
-                        >
-                          <SelectTrigger className="w-full min-w-44">
-                            <SelectValue placeholder="Select raw material" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectGroup>
-                              {rawMaterialItems.length === 0 ? (
-                                <div className="px-2 py-1.5 text-xs text-muted-foreground">
-                                  No Raw Material items found
-                                </div>
-                              ) : (
-                                rawMaterialItems.map((item) => (
-                                  <SelectItem key={item.id} value={item.id}>
-                                    {item.name}
+                        <div className="flex items-center gap-1">
+                          <Select
+                            onValueChange={(val) => selectRawItem(row.key, val)}
+                            value={row.itemId}
+                          >
+                            <SelectTrigger className="w-full min-w-44">
+                              <SelectValue placeholder="Select raw material" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectGroup>
+                                {row.itemId ? (
+                                  <SelectItem value="__clear__">
+                                    Clear selection
                                   </SelectItem>
-                                ))
-                              )}
-                            </SelectGroup>
-                          </SelectContent>
-                        </Select>
+                                ) : null}
+                                {rawMaterialItems.length === 0 ? (
+                                  <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                                    No Raw Material items found
+                                  </div>
+                                ) : (
+                                  rawMaterialItems.map((item) => (
+                                    <SelectItem key={item.id} value={item.id}>
+                                      {item.name}
+                                    </SelectItem>
+                                  ))
+                                )}
+                              </SelectGroup>
+                            </SelectContent>
+                          </Select>
+                          {row.itemId ? (
+                            <Button
+                              aria-label="Clear selected item"
+                              onClick={() =>
+                                selectRawItem(row.key, '__clear__')
+                              }
+                              size="icon-sm"
+                              type="button"
+                              variant="ghost"
+                            >
+                              <XIcon className="size-3.5 text-muted-foreground" />
+                            </Button>
+                          ) : null}
+                        </div>
                       </TableCell>
                       <TableCell>
                         <Input
@@ -500,31 +539,51 @@ export function ManufacturingProcessPanel() {
                       className="grid grid-cols-[minmax(10rem,1fr)_5rem_4rem_2rem] items-center gap-2"
                       key={pkg.key}
                     >
-                      <Select
-                        onValueChange={(val) =>
-                          selectPackagingItem(pkg.key, val)
-                        }
-                        value={pkg.itemId}
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Select packaging" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            {packagingMaterialItems.length === 0 ? (
-                              <div className="px-2 py-1.5 text-xs text-muted-foreground">
-                                No Packaging Material items
-                              </div>
-                            ) : (
-                              packagingMaterialItems.map((item) => (
-                                <SelectItem key={item.id} value={item.id}>
-                                  {item.name}
+                      <div className="flex items-center gap-1">
+                        <Select
+                          onValueChange={(val) =>
+                            selectPackagingItem(pkg.key, val)
+                          }
+                          value={pkg.itemId}
+                        >
+                          <SelectTrigger className="w-full">
+                            <SelectValue placeholder="Select packaging" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              {pkg.itemId ? (
+                                <SelectItem value="__clear__">
+                                  Clear selection
                                 </SelectItem>
-                              ))
-                            )}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
+                              ) : null}
+                              {packagingMaterialItems.length === 0 ? (
+                                <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                                  No Packaging Material items
+                                </div>
+                              ) : (
+                                packagingMaterialItems.map((item) => (
+                                  <SelectItem key={item.id} value={item.id}>
+                                    {item.name}
+                                  </SelectItem>
+                                ))
+                              )}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                        {pkg.itemId ? (
+                          <Button
+                            aria-label="Clear selected packaging item"
+                            onClick={() =>
+                              selectPackagingItem(pkg.key, '__clear__')
+                            }
+                            size="icon-sm"
+                            type="button"
+                            variant="ghost"
+                          >
+                            <XIcon className="size-3.5 text-muted-foreground" />
+                          </Button>
+                        ) : null}
+                      </div>
                       <Input
                         className="w-full tabular-nums"
                         inputMode="decimal"
