@@ -425,21 +425,25 @@ export function ManufacturingProcessPanel() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Process name</TableHead>
-                    <TableHead>Item name</TableHead>
-                    <TableHead className="w-28">Qty</TableHead>
-                    <TableHead>Packaging material</TableHead>
-                    <TableHead className="w-36">Labour charge</TableHead>
-                    <TableHead className="w-12" />
+                    <TableHead className="min-w-28">Process name</TableHead>
+                    <TableHead className="min-w-48">Item name</TableHead>
+                    <TableHead className="w-24 min-w-24">Qty</TableHead>
+                    <TableHead className="min-w-85">
+                      Packaging material
+                    </TableHead>
+                    <TableHead className="w-36 min-w-32">
+                      Labour charge
+                    </TableHead>
+                    <TableHead className="w-24 min-w-24" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {computedRows.map((row, index) => (
                     <TableRow key={row.key}>
-                      <TableCell className="text-xs text-muted-foreground">
+                      <TableCell className="align-top pt-3 text-xs text-muted-foreground">
                         {processName.trim() || `Step ${index + 1}`}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="align-top">
                         <Select
                           onValueChange={(val) => selectRawItem(row.key, val)}
                           value={row.itemId}
@@ -464,9 +468,9 @@ export function ManufacturingProcessPanel() {
                           </SelectContent>
                         </Select>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="align-top">
                         <Input
-                          className="tabular-nums"
+                          className="w-full tabular-nums"
                           inputMode="decimal"
                           onChange={(event) =>
                             updateRawRow(row.key, { qty: event.target.value })
@@ -477,12 +481,12 @@ export function ManufacturingProcessPanel() {
                       {index === 0 ? (
                         <TableCell
                           className="align-top"
-                          rowSpan={computedRows.length + 1}
+                          rowSpan={computedRows.length}
                         >
-                          <div className="flex min-w-72 flex-col gap-2 py-1">
+                          <div className="flex flex-col gap-2">
                             {computedPackagingRows.map((pkg) => (
                               <div
-                                className="flex items-center gap-1.5"
+                                className="grid grid-cols-[minmax(10rem,1fr)_4.5rem_3.5rem_2rem] items-center gap-2"
                                 key={pkg.key}
                               >
                                 <Select
@@ -491,7 +495,7 @@ export function ManufacturingProcessPanel() {
                                   }
                                   value={pkg.itemId}
                                 >
-                                  <SelectTrigger className="min-w-36 flex-1">
+                                  <SelectTrigger className="w-full">
                                     <SelectValue placeholder="Select packaging" />
                                   </SelectTrigger>
                                   <SelectContent>
@@ -514,7 +518,7 @@ export function ManufacturingProcessPanel() {
                                   </SelectContent>
                                 </Select>
                                 <Input
-                                  className="w-16 tabular-nums"
+                                  className="w-full tabular-nums"
                                   inputMode="decimal"
                                   onChange={(event) =>
                                     updatePackagingRow(pkg.key, {
@@ -524,7 +528,7 @@ export function ManufacturingProcessPanel() {
                                   placeholder="Qty"
                                   value={pkg.qty}
                                 />
-                                <span className="w-14 truncate text-xs text-muted-foreground">
+                                <span className="truncate text-xs text-muted-foreground">
                                   {pkg.unit || '—'}
                                 </span>
                                 {packagingItems.length > 1 ? (
@@ -542,7 +546,9 @@ export function ManufacturingProcessPanel() {
                                   >
                                     <Trash2Icon className="text-destructive" />
                                   </Button>
-                                ) : null}
+                                ) : (
+                                  <span />
+                                )}
                               </div>
                             ))}
                             <Button
@@ -563,9 +569,12 @@ export function ManufacturingProcessPanel() {
                         </TableCell>
                       ) : null}
                       {index === 0 ? (
-                        <TableCell rowSpan={computedRows.length + 1}>
+                        <TableCell
+                          className="align-top"
+                          rowSpan={computedRows.length}
+                        >
                           <Input
-                            className="tabular-nums"
+                            className="w-full tabular-nums"
                             inputMode="decimal"
                             onChange={(event) =>
                               setLabourCharge(event.target.value)
@@ -575,7 +584,7 @@ export function ManufacturingProcessPanel() {
                           />
                         </TableCell>
                       ) : null}
-                      <TableCell>
+                      <TableCell className="align-top text-right">
                         {rawItems.length > 1 ? (
                           <Button
                             onClick={() =>
@@ -594,7 +603,7 @@ export function ManufacturingProcessPanel() {
                     </TableRow>
                   ))}
                   <TableRow>
-                    <TableCell colSpan={3}>
+                    <TableCell colSpan={6}>
                       <Button
                         className="h-8 w-full justify-start gap-1.5 text-xs text-muted-foreground"
                         onClick={() =>
@@ -610,7 +619,6 @@ export function ManufacturingProcessPanel() {
                         Add item
                       </Button>
                     </TableCell>
-                    <TableCell />
                   </TableRow>
                 </TableBody>
                 <TableFooter>
