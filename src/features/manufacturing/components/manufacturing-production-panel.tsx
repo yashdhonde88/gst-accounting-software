@@ -48,6 +48,8 @@ type ProductionEntryData = {
   finishedItemName: string
   batchNo: string
   producedQty: string
+  labourEmployeeId: string
+  labourEmployeeName: string
   materialCost: string
   labourCharge: string
   totalCost: string
@@ -67,6 +69,8 @@ function parseProductionData(party: PartyRecord): ProductionEntryData {
       finishedItemName: String(parsed.finishedItemName ?? ''),
       batchNo: String(parsed.batchNo ?? ''),
       producedQty: String(parsed.producedQty ?? '1'),
+      labourEmployeeId: String(parsed.labourEmployeeId ?? ''),
+      labourEmployeeName: String(parsed.labourEmployeeName ?? ''),
       materialCost: String(parsed.materialCost ?? '0.00'),
       labourCharge: String(parsed.labourCharge ?? '0.00'),
       totalCost: String(parsed.totalCost ?? party.creditLimit ?? '0.00'),
@@ -80,6 +84,8 @@ function parseProductionData(party: PartyRecord): ProductionEntryData {
       finishedItemName: '',
       batchNo: '',
       producedQty: '1',
+      labourEmployeeId: '',
+      labourEmployeeName: '',
       materialCost: '0.00',
       labourCharge: '0.00',
       totalCost: party.creditLimit ?? '0.00',
@@ -102,12 +108,16 @@ export function ManufacturingProductionPanel() {
   const productions = partiesQuery.data.filter(
     (party) => party.partyType === 'mfg_production',
   )
+  const employees = partiesQuery.data.filter(
+    (party) => party.partyType === 'employee',
+  )
 
   const [productionDate, setProductionDate] = React.useState(() =>
     new Date().toISOString().slice(0, 10),
   )
   const [processId, setProcessId] = React.useState('')
   const [producedQty, setProducedQty] = React.useState('1')
+  const [labourEmployeeId, setLabourEmployeeId] = React.useState('')
   const [batchNo, setBatchNo] = React.useState('')
   const [notes, setNotes] = React.useState('')
   const [formError, setFormError] = React.useState<string | null>(null)
@@ -149,6 +159,9 @@ export function ManufacturingProductionPanel() {
       return failForm(setFormError, 'Produced qty must be greater than 0.')
     }
 
+    const selectedEmployee = employees.find(
+      (emp) => emp.id === labourEmployeeId,
+    )
     const entry: ProductionEntryData = {
       productionDate,
       processId,
@@ -156,6 +169,8 @@ export function ManufacturingProductionPanel() {
       finishedItemName: selectedProcess.finishedItemName || 'Finished good',
       batchNo: batchNo.trim(),
       producedQty: String(targetQty),
+      labourEmployeeId: selectedEmployee?.id ?? '',
+      labourEmployeeName: selectedEmployee?.name ?? '',
       materialCost: scaledMaterial.toFixed(2),
       labourCharge: scaledLabour.toFixed(2),
       totalCost: scaledTotal.toFixed(2),
@@ -187,6 +202,7 @@ export function ManufacturingProductionPanel() {
       await queryClient.invalidateQueries({
         queryKey: trpc.parties.list.queryKey({ companyId }),
       })
+      setLabourEmployeeId('')
       setBatchNo('')
       setNotes('')
       toast.success('Production recorded.')
@@ -273,7 +289,33 @@ export function ManufacturingProductionPanel() {
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-4">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="prod-labour-employee">Labour</Label>
+                <Select
+                  onValueChange={setLabourEmployeeId}
+                  value={labourEmployeeId}
+                >
+                  <SelectTrigger className="w-full" id="prod-labour-employee">
+                    <SelectValue placeholder="Select employee" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {employees.length === 0 ? (
+                        <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                          No employees found
+                        </div>
+                      ) : (
+                        employees.map((employee) => (
+                          <SelectItem key={employee.id} value={employee.id}>
+                            {employee.name}
+                          </SelectItem>
+                        ))
+                      )}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="prod-batch">Batch no</Label>
                 <Input
@@ -352,6 +394,7 @@ export function ManufacturingProductionPanel() {
                 <TableHead>Date</TableHead>
                 <TableHead>Process</TableHead>
                 <TableHead>Finished good</TableHead>
+                <TableHead>Labour</TableHead>
                 <TableHead>Batch no</TableHead>
                 <TableHead className="text-right">Qty</TableHead>
                 <TableHead className="text-right">Item issue</TableHead>
@@ -364,7 +407,7 @@ export function ManufacturingProductionPanel() {
                 <TableRow>
                   <TableCell
                     className="py-10 text-center text-muted-foreground"
-                    colSpan={8}
+                    colSpan={9}
                   >
                     No production entries yet.
                   </TableCell>
@@ -381,6 +424,7 @@ export function ManufacturingProductionPanel() {
                         {data.processName}
                       </TableCell>
                       <TableCell>{data.finishedItemName || '—'}</TableCell>
+                      <TableCell>{data.labourEmployeeName || '—'}</TableCell>
                       <TableCell className="font-mono text-xs">
                         {data.batchNo || '—'}
                       </TableCell>
