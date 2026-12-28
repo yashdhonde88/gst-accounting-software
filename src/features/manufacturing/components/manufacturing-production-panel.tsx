@@ -32,6 +32,7 @@ import {
   TableHeader,
   TableRow,
 } from '#/components/ui/table.tsx'
+import { unitOptions } from '#/features/app-shell/data/india-masters.ts'
 import { WorkspacePage } from '#/features/app-shell/components/workspace-page.tsx'
 import { toastActionError } from '#/features/app-shell/form-error.ts'
 import { useWorkspace } from '#/features/app-shell/workspace-context.tsx'
@@ -73,6 +74,12 @@ type ProductionEntryData = {
   finishedItemName: string
   batchNo: string
   producedQty: string
+  producedUnit: string
+  manufactureDate: string
+  expiryDate: string
+  mrp: string
+  textDiscountPercent: string
+  retailDiscountPercent: string
   labourEmployeeId: string
   labourEmployeeName: string
   consumedBatches: Array<ProductionConsumedBatch>
@@ -126,6 +133,12 @@ function parseProductionData(party: PartyRecord): ProductionEntryData {
       finishedItemName: String(parsed.finishedItemName ?? ''),
       batchNo: String(parsed.batchNo ?? ''),
       producedQty: String(parsed.producedQty ?? '1'),
+      producedUnit: String(parsed.producedUnit ?? ''),
+      manufactureDate: String(parsed.manufactureDate ?? ''),
+      expiryDate: String(parsed.expiryDate ?? ''),
+      mrp: String(parsed.mrp ?? ''),
+      textDiscountPercent: String(parsed.textDiscountPercent ?? ''),
+      retailDiscountPercent: String(parsed.retailDiscountPercent ?? ''),
       labourEmployeeId: String(parsed.labourEmployeeId ?? ''),
       labourEmployeeName: String(parsed.labourEmployeeName ?? ''),
       consumedBatches: parseConsumedBatches(parsed.consumedBatches),
@@ -143,6 +156,12 @@ function parseProductionData(party: PartyRecord): ProductionEntryData {
       finishedItemName: '',
       batchNo: '',
       producedQty: '1',
+      producedUnit: '',
+      manufactureDate: '',
+      expiryDate: '',
+      mrp: '',
+      textDiscountPercent: '',
+      retailDiscountPercent: '',
       labourEmployeeId: '',
       labourEmployeeName: '',
       consumedBatches: [],
@@ -183,8 +202,15 @@ export function ManufacturingProductionPanel() {
       ),
     [stockBalancesQuery.data],
   )
-  const finishedGoodItems = items.filter(
-    (item) => item.conversionFactor === 'Finished Goods',
+  const finishedGoodItems = React.useMemo(
+    () =>
+      [...items].sort((a, b) => {
+        const aFg = a.conversionFactor === 'Finished Goods' ? 0 : 1
+        const bFg = b.conversionFactor === 'Finished Goods' ? 0 : 1
+        if (aFg !== bFg) return aFg - bFg
+        return a.name.localeCompare(b.name)
+      }),
+    [items],
   )
   const processes = partiesQuery.data.filter(
     (party) => party.partyType === 'mfg_process',
@@ -202,8 +228,16 @@ export function ManufacturingProductionPanel() {
   const [processId, setProcessId] = React.useState('')
   const [finishedItemId, setFinishedItemId] = React.useState('')
   const [producedQty, setProducedQty] = React.useState('1')
+  const [producedUnit, setProducedUnit] = React.useState('Meter')
   const [labourEmployeeId, setLabourEmployeeId] = React.useState('')
   const [batchNo, setBatchNo] = React.useState('')
+  const [manufactureDate, setManufactureDate] = React.useState(() =>
+    new Date().toISOString().slice(0, 10),
+  )
+  const [expiryDate, setExpiryDate] = React.useState('')
+  const [mrp, setMrp] = React.useState('')
+  const [textDiscountPercent, setTextDiscountPercent] = React.useState('')
+  const [retailDiscountPercent, setRetailDiscountPercent] = React.useState('')
   const [batchByRowKey, setBatchByRowKey] = React.useState<
     Record<string, string>
   >({})
@@ -346,6 +380,7 @@ export function ManufacturingProductionPanel() {
       setProcessId('')
       setBatchByRowKey({})
       setFinishedItemId('')
+      setProducedUnit('Meter')
       return
     }
     setProcessId(nextProcessId)
@@ -353,6 +388,9 @@ export function ManufacturingProductionPanel() {
     const picked = processes.find((p) => p.id === nextProcessId)
     if (picked) {
       const parsed = parseProcessData(picked)
+      if (parsed.finishedUnit) {
+        setProducedUnit(parsed.finishedUnit)
+      }
       if (parsed.finishedItemId) {
         setFinishedItemId(parsed.finishedItemId)
       }
@@ -451,6 +489,12 @@ export function ManufacturingProductionPanel() {
       finishedItemName: resolvedFinishedItemName,
       batchNo: batchNo.trim(),
       producedQty: formatQty(targetQty),
+      producedUnit,
+      manufactureDate: manufactureDate.trim() || productionDate,
+      expiryDate: expiryDate.trim(),
+      mrp: mrp.trim(),
+      textDiscountPercent: textDiscountPercent.trim(),
+      retailDiscountPercent: retailDiscountPercent.trim(),
       labourEmployeeId: selectedEmployee?.id ?? '',
       labourEmployeeName: selectedEmployee?.name ?? '',
       consumedBatches,
@@ -519,13 +563,19 @@ export function ManufacturingProductionPanel() {
         const current = ensureBatches(selectedFinishedItem)
         const updated = upsertPurchaseBatch(current, {
           batchNo: entry.batchNo || 'Default',
-          manufactureDate: entry.productionDate,
-          expiryDate: '',
+          manufactureDate: entry.manufactureDate || entry.productionDate,
+          expiryDate: entry.expiryDate,
           purchaseRate: costPerUnit.toFixed(2),
-          mrp: selectedFinishedItem.mrp || '0.00',
+          mrp: entry.mrp || selectedFinishedItem.mrp || '0.00',
           saleRate: selectedFinishedItem.saleRate || '0.00',
-          textDiscountPercent: selectedFinishedItem.discountPercent ?? '0',
-          retailDiscountPercent: selectedFinishedItem.saleRateDiscount ?? '0',
+          textDiscountPercent:
+            entry.textDiscountPercent ||
+            selectedFinishedItem.discountPercent ||
+            '0',
+          retailDiscountPercent:
+            entry.retailDiscountPercent ||
+            selectedFinishedItem.saleRateDiscount ||
+            '0',
           stockQty: entry.producedQty,
         })
         batchesByItemId.set(selectedFinishedItem.id, updated)
@@ -564,7 +614,8 @@ export function ManufacturingProductionPanel() {
             itemId: selectedFinishedItem.id,
             movementType: 'adjustment',
             quantity: producedQtyStr,
-            unit: selectedFinishedItem.baseUnit || 'Nos',
+            unit:
+              entry.producedUnit || selectedFinishedItem.baseUnit || 'Nos',
             referenceType: 'manufacturing_production',
             referenceId: productionRecord.id,
             occurredOn: entry.productionDate,
@@ -586,6 +637,10 @@ export function ManufacturingProductionPanel() {
       setLabourEmployeeId('')
       setFinishedItemId('')
       setBatchNo('')
+      setExpiryDate('')
+      setMrp('')
+      setTextDiscountPercent('')
+      setRetailDiscountPercent('')
       setBatchByRowKey({})
       setNotes('')
       toast.success('Production recorded.')
@@ -630,7 +685,7 @@ export function ManufacturingProductionPanel() {
         </CardHeader>
         <CardContent>
           <form className="flex flex-col gap-4" onSubmit={handleRecord}>
-            <div className="grid gap-3 sm:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-5">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="prod-date">Date</Label>
                 <DatePicker
@@ -690,6 +745,23 @@ export function ManufacturingProductionPanel() {
                   value={producedQty}
                 />
               </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="prod-unit">Unit</Label>
+                <Select onValueChange={setProducedUnit} value={producedUnit}>
+                  <SelectTrigger className="w-full" id="prod-unit">
+                    <SelectValue placeholder="Select unit" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {unitOptions.map((unit) => (
+                        <SelectItem key={unit.label} value={unit.label}>
+                          {unit.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-4">
@@ -697,9 +769,19 @@ export function ManufacturingProductionPanel() {
                 <Label htmlFor="prod-finished-item">Finished good item</Label>
                 <div className="flex items-center gap-1">
                   <Select
-                    onValueChange={(val) =>
-                      setFinishedItemId(val === '__clear__' ? '' : val)
-                    }
+                    onValueChange={(val) => {
+                      const nextId = val === '__clear__' ? '' : val
+                      setFinishedItemId(nextId)
+                      const picked = items.find((entry) => entry.id === nextId)
+                      if (picked) {
+                        if (!selectedProcess?.finishedUnit) {
+                          setProducedUnit(picked.baseUnit || 'Meter')
+                        }
+                        if (!mrp && Number(picked.mrp) > 0) {
+                          setMrp(picked.mrp)
+                        }
+                      }
+                    }}
                     value={finishedItemId}
                   >
                     <SelectTrigger className="w-full" id="prod-finished-item">
@@ -714,7 +796,7 @@ export function ManufacturingProductionPanel() {
                         ) : null}
                         {finishedGoodItems.length === 0 ? (
                           <div className="px-2 py-1.5 text-xs text-muted-foreground">
-                            No Finished Goods items found
+                            No items found
                           </div>
                         ) : (
                           finishedGoodItems.map((item) => (
@@ -801,6 +883,60 @@ export function ManufacturingProductionPanel() {
                   onChange={(event) => setNotes(event.target.value)}
                   placeholder="Optional"
                   value={notes}
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-5">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="prod-mfg-date">Manufacturing date</Label>
+                <DatePicker
+                  id="prod-mfg-date"
+                  onChange={setManufactureDate}
+                  value={manufactureDate}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="prod-exp-date">Expiry date</Label>
+                <DatePicker
+                  id="prod-exp-date"
+                  onChange={setExpiryDate}
+                  placeholder="Optional"
+                  value={expiryDate}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="prod-mrp">MRP</Label>
+                <Input
+                  id="prod-mrp"
+                  inputMode="decimal"
+                  onChange={(event) => setMrp(event.target.value)}
+                  placeholder="0.00"
+                  value={mrp}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="prod-text-disc">Text disc%</Label>
+                <Input
+                  id="prod-text-disc"
+                  inputMode="decimal"
+                  onChange={(event) =>
+                    setTextDiscountPercent(event.target.value)
+                  }
+                  placeholder="0"
+                  value={textDiscountPercent}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="prod-retail-disc">Retail disc%</Label>
+                <Input
+                  id="prod-retail-disc"
+                  inputMode="decimal"
+                  onChange={(event) =>
+                    setRetailDiscountPercent(event.target.value)
+                  }
+                  placeholder="0"
+                  value={retailDiscountPercent}
                 />
               </div>
             </div>

@@ -37,6 +37,7 @@ import {
 } from '#/components/ui/table.tsx'
 import { WorkspacePage } from '#/features/app-shell/components/workspace-page.tsx'
 import { toastActionError } from '#/features/app-shell/form-error.ts'
+import { unitOptions } from '#/features/app-shell/data/india-masters.ts'
 import { useWorkspace } from '#/features/app-shell/workspace-context.tsx'
 import {
   useItemsList,
@@ -62,6 +63,7 @@ export type ManufacturingProcessData = {
   finishedItemId: string
   finishedItemName: string
   finishedQty: string
+  finishedUnit: string
   rawItems: Array<ProcessRawItem>
   packagingItems: Array<ProcessRawItem>
   labourCharge: string
@@ -99,6 +101,7 @@ export function parseProcessData(party: PartyRecord): ManufacturingProcessData {
       finishedItemId: String(parsed.finishedItemId ?? ''),
       finishedItemName: String(parsed.finishedItemName ?? ''),
       finishedQty: String(parsed.finishedQty ?? '1'),
+      finishedUnit: String(parsed.finishedUnit ?? ''),
       rawItems,
       packagingItems,
       labourCharge: String(parsed.labourCharge ?? '0.00'),
@@ -112,6 +115,7 @@ export function parseProcessData(party: PartyRecord): ManufacturingProcessData {
       finishedItemId: '',
       finishedItemName: '',
       finishedQty: '1',
+      finishedUnit: '',
       rawItems: [],
       packagingItems: [],
       labourCharge: '0.00',
@@ -160,6 +164,7 @@ export function ManufacturingProcessPanel() {
   const [processName, setProcessName] = React.useState('')
   const [finishedItemId, setFinishedItemId] = React.useState('')
   const [finishedQty, setFinishedQty] = React.useState('1')
+  const [finishedUnit, setFinishedUnit] = React.useState('Meter')
   const [rawItems, setRawItems] = React.useState<Array<ProcessRawItem>>([
     createEmptyRawItem(),
   ])
@@ -276,6 +281,7 @@ export function ManufacturingProcessPanel() {
     setProcessName('')
     setFinishedItemId('')
     setFinishedQty('1')
+    setFinishedUnit('Meter')
     setRawItems([createEmptyRawItem()])
     setPackagingItems([createEmptyRawItem()])
     setLabourCharge('0.00')
@@ -288,6 +294,7 @@ export function ManufacturingProcessPanel() {
     setProcessName(data.processName)
     setFinishedItemId(data.finishedItemId)
     setFinishedQty(data.finishedQty)
+    setFinishedUnit(data.finishedUnit || 'Meter')
     setRawItems(
       data.rawItems.length > 0 ? data.rawItems : [createEmptyRawItem()],
     )
@@ -327,6 +334,7 @@ export function ManufacturingProcessPanel() {
       finishedItemId: finishedItem?.id ?? '',
       finishedItemName: finishedItem?.name ?? '',
       finishedQty: finishedQty.trim() || '1',
+      finishedUnit,
       rawItems: validRaw,
       packagingItems: validPackaging,
       labourCharge: (Number.isFinite(labourNum) ? labourNum : 0).toFixed(2),
@@ -397,7 +405,7 @@ export function ManufacturingProcessPanel() {
         </CardHeader>
         <CardContent>
           <form className="flex flex-col gap-4" onSubmit={handleSave}>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-3">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="mfg-proc-name">
                   Create new finish good item
@@ -418,6 +426,23 @@ export function ManufacturingProcessPanel() {
                   onChange={(event) => setFinishedQty(event.target.value)}
                   value={finishedQty}
                 />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="mfg-finished-unit">Unit</Label>
+                <Select onValueChange={setFinishedUnit} value={finishedUnit}>
+                  <SelectTrigger className="w-full" id="mfg-finished-unit">
+                    <SelectValue placeholder="Select unit" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {unitOptions.map((unit) => (
+                        <SelectItem key={unit.label} value={unit.label}>
+                          {unit.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
 
