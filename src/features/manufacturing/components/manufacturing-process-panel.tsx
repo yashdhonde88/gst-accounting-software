@@ -150,10 +150,14 @@ export function ManufacturingProcessPanel() {
   const createItemMutation = useMutation(
     trpc.inventory.createItem.mutationOptions(),
   )
+  const updateItemMutation = useMutation(
+    trpc.inventory.updateItem.mutationOptions(),
+  )
   const isSaving =
     createParty.isPending ||
     updateParty.isPending ||
-    createItemMutation.isPending
+    createItemMutation.isPending ||
+    updateItemMutation.isPending
 
   const items = itemsQuery.data
   const rawMaterialItems = items.filter(
@@ -343,6 +347,10 @@ export function ManufacturingProcessPanel() {
             entry.name.trim().toLowerCase() === trimmedName.toLowerCase(),
         )
       let createdNewItem = false
+      const usedInputIds = new Set([
+        ...validRaw.map((row) => row.itemId),
+        ...validPackaging.map((row) => row.itemId),
+      ])
 
       if (!finishedItem) {
         const firstRawItem = items.find(
@@ -357,7 +365,7 @@ export function ManufacturingProcessPanel() {
           hsnCode: firstRawItem?.hsnCode || '0000',
           gstRate: firstRawItem?.gstRate || '5.00',
           baseUnit: finishedUnit || 'Meter',
-          alternateUnit: '[]',
+          alternateUnit: '',
           conversionFactor: 'Finished Goods',
           mrp: '0.00',
           reorderLevel: '0',
@@ -370,6 +378,32 @@ export function ManufacturingProcessPanel() {
           tracksInventory: true,
         })
         createdNewItem = true
+      } else if (
+        finishedItem.conversionFactor !== 'Finished Goods' &&
+        !usedInputIds.has(finishedItem.id)
+      ) {
+        finishedItem = await updateItemMutation.mutateAsync({
+          companyId,
+          itemId: finishedItem.id,
+          name: finishedItem.name,
+          alias: finishedItem.alias,
+          barcode: finishedItem.barcode ?? '',
+          itemGroup: finishedItem.itemGroup || 'Finished Goods',
+          hsnCode: finishedItem.hsnCode,
+          gstRate: finishedItem.gstRate,
+          baseUnit: finishedUnit || finishedItem.baseUnit,
+          alternateUnit: finishedItem.alternateUnit,
+          conversionFactor: 'Finished Goods',
+          mrp: finishedItem.mrp,
+          reorderLevel: finishedItem.reorderLevel,
+          manufactureDate: finishedItem.manufactureDate ?? '',
+          expiryDate: finishedItem.expiryDate ?? '',
+          discountPercent: finishedItem.discountPercent ?? '0',
+          saleRateDiscount: finishedItem.saleRateDiscount ?? '0.00',
+          purchaseRate: finishedItem.purchaseRate,
+          saleRate: finishedItem.saleRate,
+          tracksInventory: finishedItem.tracksInventory,
+        })
       }
 
       const data: ManufacturingProcessData = {

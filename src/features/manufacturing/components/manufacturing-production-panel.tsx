@@ -186,6 +186,9 @@ export function ManufacturingProductionPanel() {
     ),
   )
   const createParty = useMutation(trpc.parties.create.mutationOptions())
+  const createItemMutation = useMutation(
+    trpc.inventory.createItem.mutationOptions(),
+  )
   const updateItem = useMutation(trpc.inventory.updateItem.mutationOptions())
   const recordStockMovement = useMutation(
     trpc.inventory.recordStockMovement.mutationOptions(),
@@ -202,16 +205,45 @@ export function ManufacturingProductionPanel() {
       ),
     [stockBalancesQuery.data],
   )
-  const finishedGoodItems = React.useMemo(
-    () =>
-      items
-        .filter((item) => item.conversionFactor === 'Finished Goods')
-        .sort(
-          (a, b) =>
-            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-        ),
-    [items],
-  )
+  const finishedGoodOptions = React.useMemo(() => {
+    const fgItems = items
+      .filter((item) => item.conversionFactor === 'Finished Goods')
+      .sort(
+        (a, b) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      )
+    const existingNames = new Set(
+      items.map((item) => item.name.trim().toLowerCase()),
+    )
+    const options: Array<{
+      value: string
+      label: string
+      unit: string
+      mrp: string
+      item?: ItemRecord
+      processId?: string
+    }> = fgItems.map((item) => ({
+      value: item.id,
+      label: item.name,
+      unit: item.baseUnit,
+      mrp: item.mrp,
+      item,
+    }))
+    for (const proc of processes) {
+      const parsed = parseProcessData(proc)
+      const label = parsed.processName.trim()
+      if (!label || existingNames.has(label.toLowerCase())) continue
+      existingNames.add(label.toLowerCase())
+      options.push({
+        value: `__proc__:${proc.id}`,
+        label,
+        unit: parsed.finishedUnit || 'Meter',
+        mrp: '0.00',
+        processId: proc.id,
+      })
+    }
+    return options
+  }, [items, processes])
   const processes = partiesQuery.data.filter(
     (party) => party.partyType === 'mfg_process',
   )
@@ -369,9 +401,12 @@ export function ManufacturingProductionPanel() {
   const scaledTotal = scaledMaterial + scaledLabour
   const costPerUnit = targetQty > 0 ? scaledTotal / targetQty : 0
 
-  const selectedFinishedItem = items.find((item) => item.id === finishedItemId)
+  const selectedFinishedOption = finishedGoodOptions.find(
+    (option) => option.value === finishedItemId,
+  )
+  const selectedFinishedItem = selectedFinishedOption?.item
   const resolvedFinishedItemName =
-    selectedFinishedItem?.name ||
+    selectedFinishedOption?.label ||
     selectedProcess?.finishedItemName ||
     'Finished good'
 
@@ -388,20 +423,25 @@ export function ManufacturingProductionPanel() {
     const picked = processes.find((p) => p.id === nextProcessId)
     if (picked) {
       const parsed = parseProcessData(picked)
+      if (parsed.finishedQty) {
+        setProducedQty(parsed.finishedQty)
+      }
       if (parsed.finishedUnit) {
         setProducedUnit(parsed.finishedUnit)
       }
       const matchedFinished =
-        finishedGoodItems.find(
-          (entry) => entry.id === parsed.finishedItemId,
-        ) ??
-        finishedGoodItems.find(
+        finishedGoodOptions.find(
           (entry) =>
-            entry.name.trim().toLowerCase() ===
+            entry.value === parsed.finishedItemId ||
+            entry.value === `__proc__:${picked.id}`,
+        ) ??
+        finishedGoodOptions.find(
+          (entry) =>
+            entry.label.trim().toLowerCase() ===
             parsed.processName.trim().toLowerCase(),
         )
       if (matchedFinished) {
-        setFinishedItemId(matchedFinished.id)
+        setFinishedItemId(matchedFinished.value)
       }
     }
   }
@@ -452,7 +492,7 @@ export function ManufacturingProductionPanel() {
     if (!Number.isFinite(targetQty) || targetQty <= 0) {
       return failForm(setFormError, 'Produced qty must be greater than 0.')
     }
-    if (!selectedFinishedItem) {
+    if (!selectedFinishedOption) {
       return failForm(setFormError, 'Select a finished good item.')
     }
     if (!batchNo.trim()) {
@@ -500,7 +540,7 @@ export function ManufacturingProductionPanel() {
       productionDate,
       processId,
       processName: selectedProcess.processName,
-      finishedItemId: selectedFinishedItem.id,
+      finishedItemId: selectedFinishedItem?.id ?? '',
       finishedItemName: resolvedFinishedItemName,
       batchNo: batchNo.trim(),
       producedQty: formatQty(targetQty),
@@ -522,6 +562,36 @@ export function ManufacturingProductionPanel() {
     setFormError(null)
     setIsRecording(true)
     try {
+      let targetFinishedItem = selectedFinishedItem
+      if (!targetFinishedItem) {
+        const firstRaw = items.find(
+          (item) => item.id === computedFormulaRows[0]?.itemId,
+        )
+        targetFinishedItem = await createItemMutation.mutateAsync({
+          companyId,
+          name: selectedFinishedOption.label,
+          alias: '',
+          barcode: '',
+          itemGroup: 'Finished Goods',
+          hsnCode: firstRaw?.hsnCode || '0000',
+          gstRate: firstRaw?.gstRate || '5.00',
+          baseUnit: producedUnit || selectedFinishedOption.unit || 'Meter',
+          alternateUnit: '',
+          conversionFactor: 'Finished Goods',
+          mrp: entry.mrp || '0.00',
+          reorderLevel: '0',
+          manufactureDate: '',
+          expiryDate: '',
+          discountPercent: '0',
+          saleRateDiscount: '0.00',
+          purchaseRate: costPerUnit.toFixed(2),
+          saleRate: '0.00',
+          tracksInventory: true,
+        })
+        entry.finishedItemId = targetFinishedItem.id
+        entry.finishedItemName = targetFinishedItem.name
+      }
+
       const productionRecord = await createParty.mutateAsync({
         companyId,
         name: `${entry.processName} (${entry.productionDate} · ${crypto.randomUUID().slice(0, 6)})`,
@@ -574,7 +644,7 @@ export function ManufacturingProductionPanel() {
         )
       }
 
-      const finishedCurrentBatches = ensureBatches(selectedFinishedItem)
+      const finishedCurrentBatches = ensureBatches(targetFinishedItem)
       const finishedUpdatedBatches = upsertPurchaseBatch(
         finishedCurrentBatches,
         {
@@ -582,20 +652,20 @@ export function ManufacturingProductionPanel() {
           manufactureDate: entry.manufactureDate || entry.productionDate,
           expiryDate: entry.expiryDate,
           purchaseRate: costPerUnit.toFixed(2),
-          mrp: entry.mrp || selectedFinishedItem.mrp || '0.00',
-          saleRate: selectedFinishedItem.saleRate || '0.00',
+          mrp: entry.mrp || targetFinishedItem.mrp || '0.00',
+          saleRate: targetFinishedItem.saleRate || '0.00',
           textDiscountPercent:
             entry.textDiscountPercent ||
-            selectedFinishedItem.discountPercent ||
+            targetFinishedItem.discountPercent ||
             '0',
           retailDiscountPercent:
             entry.retailDiscountPercent ||
-            selectedFinishedItem.saleRateDiscount ||
+            targetFinishedItem.saleRateDiscount ||
             '0',
           stockQty: entry.producedQty,
         },
       )
-      batchesByItemId.set(selectedFinishedItem.id, finishedUpdatedBatches)
+      batchesByItemId.set(targetFinishedItem.id, finishedUpdatedBatches)
 
       for (const [id, nextBatches] of batchesByItemId.entries()) {
         const item = touchedItems.get(id)
@@ -626,10 +696,10 @@ export function ManufacturingProductionPanel() {
       if (producedQtyStr) {
         await recordStockMovement.mutateAsync({
           companyId,
-          itemId: selectedFinishedItem.id,
+          itemId: targetFinishedItem.id,
           movementType: 'adjustment',
           quantity: producedQtyStr,
-          unit: entry.producedUnit || selectedFinishedItem.baseUnit || 'Nos',
+          unit: entry.producedUnit || targetFinishedItem.baseUnit || 'Nos',
           referenceType: 'manufacturing_production',
           referenceId: productionRecord.id,
           occurredOn: entry.productionDate,
@@ -785,10 +855,12 @@ export function ManufacturingProductionPanel() {
                     onValueChange={(val) => {
                       const nextId = val === '__clear__' ? '' : val
                       setFinishedItemId(nextId)
-                      const picked = items.find((entry) => entry.id === nextId)
+                      const picked = finishedGoodOptions.find(
+                        (entry) => entry.value === nextId,
+                      )
                       if (picked) {
                         if (!selectedProcess?.finishedUnit) {
-                          setProducedUnit(picked.baseUnit || 'Meter')
+                          setProducedUnit(picked.unit || 'Meter')
                         }
                         if (!mrp && Number(picked.mrp) > 0) {
                           setMrp(picked.mrp)
@@ -807,14 +879,14 @@ export function ManufacturingProductionPanel() {
                             Clear selection
                           </SelectItem>
                         ) : null}
-                        {finishedGoodItems.length === 0 ? (
+                        {finishedGoodOptions.length === 0 ? (
                           <div className="px-2 py-1.5 text-xs text-muted-foreground">
                             No Finished Goods items found
                           </div>
                         ) : (
-                          finishedGoodItems.map((item) => (
-                            <SelectItem key={item.id} value={item.id}>
-                              {item.name}
+                          finishedGoodOptions.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                              {option.label}
                             </SelectItem>
                           ))
                         )}
