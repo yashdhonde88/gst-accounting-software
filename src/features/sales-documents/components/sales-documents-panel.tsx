@@ -41,7 +41,10 @@ import { FieldGroup } from '#/features/app-shell/components/field-label.tsx'
 import { WorkspacePage } from '#/features/app-shell/components/workspace-page.tsx'
 import { stateLabel } from '#/features/app-shell/data/india-masters.ts'
 import { useWorkspace } from '#/features/app-shell/workspace-context.tsx'
-import { parseItemBatches } from '#/features/inventory/item-batches.ts'
+import {
+  parseItemBatches,
+  sortBatchesByExpiry,
+} from '#/features/inventory/item-batches.ts'
 import { formatInr } from '#/lib/format-inr.ts'
 import { toastActionError } from '#/features/app-shell/form-error.ts'
 import {
@@ -169,7 +172,7 @@ export function SalesDocumentsPanel() {
     const named = parsed.filter(
       (entry) => entry.batchNo.toLowerCase() !== 'default',
     )
-    return named.length > 0 ? named : parsed
+    return sortBatchesByExpiry(named.length > 0 ? named : parsed)
   }
 
   function resolveBatchRate(
@@ -580,6 +583,9 @@ export function SalesDocumentsPanel() {
                                     >
                                       {batch.batchNo} — {batch.stockQty}{' '}
                                       {matchedItem?.baseUnit ?? ''}
+                                      {batch.expiryDate
+                                        ? ` · Exp: ${batch.expiryDate}`
+                                        : ''}
                                     </SelectItem>
                                   )
                                 })

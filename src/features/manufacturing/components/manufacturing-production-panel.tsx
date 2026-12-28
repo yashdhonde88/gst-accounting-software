@@ -40,6 +40,7 @@ import {
   deductSaleBatch,
   parseItemBatches,
   serializeItemBatches,
+  sortBatchesByExpiry,
   upsertPurchaseBatch,
 } from '#/features/inventory/item-batches.ts'
 import {
@@ -341,8 +342,9 @@ export function ManufacturingProductionPanel() {
       const namedBatches = parsedBatches.filter(
         (batch) => batch.batchNo.toLowerCase() !== 'default',
       )
-      const availableBatches =
-        namedBatches.length > 0 ? namedBatches : parsedBatches
+      const availableBatches = sortBatchesByExpiry(
+        namedBatches.length > 0 ? namedBatches : parsedBatches,
+      )
       const hasSelectableBatches = availableBatches.some(
         (batch) =>
           Number(batch.stockQty || 0) > 0 ||
@@ -1114,6 +1116,9 @@ export function ManufacturingProductionPanel() {
                                           >
                                             {batch.batchNo} — {batch.stockQty}{' '}
                                             {row.unit} · {formatInr(rate)}
+                                            {batch.expiryDate
+                                              ? ` · Exp: ${batch.expiryDate}`
+                                              : ''}
                                           </SelectItem>
                                         )
                                       })

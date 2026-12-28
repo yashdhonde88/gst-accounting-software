@@ -94,6 +94,23 @@ export function serializeItemBatches(batches: Array<ItemBatchRecord>): string {
   return JSON.stringify(batches)
 }
 
+function parseExpirySortKey(expiryDate: string): number {
+  const trimmed = expiryDate.trim()
+  if (!trimmed) return Number.POSITIVE_INFINITY
+  const parsed = Date.parse(trimmed)
+  return Number.isFinite(parsed) ? parsed : Number.POSITIVE_INFINITY
+}
+
+/** Sorts batches by earliest expiry date first; batches without an expiry date come last. */
+export function sortBatchesByExpiry(
+  batches: ReadonlyArray<ItemBatchRecord>,
+): Array<ItemBatchRecord> {
+  return [...batches].sort(
+    (a, b) =>
+      parseExpirySortKey(a.expiryDate) - parseExpirySortKey(b.expiryDate),
+  )
+}
+
 export function upsertPurchaseBatch(
   existing: Array<ItemBatchRecord>,
   incoming: ItemBatchRecord,

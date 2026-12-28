@@ -97,6 +97,7 @@ import {
   deductSaleBatch,
   parseItemBatches,
   serializeItemBatches,
+  sortBatchesByExpiry,
   upsertPurchaseBatch,
 } from '#/features/inventory/item-batches.ts'
 import { CreatePartyDialog } from '#/features/parties/components/create-party-dialog.tsx'
@@ -792,7 +793,7 @@ function VoucherEntryForm({
     const named = parsed.filter(
       (entry) => entry.batchNo.toLowerCase() !== 'default',
     )
-    const visible = named.length > 0 ? named : parsed
+    const visible = sortBatchesByExpiry(named.length > 0 ? named : parsed)
     return visible.map((batch) => ({
       value: `${primary.id}::${batch.batchNo}`,
       batchNo: batch.batchNo,
