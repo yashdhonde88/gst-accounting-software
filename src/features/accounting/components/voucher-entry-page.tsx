@@ -1678,6 +1678,69 @@ function VoucherEntryForm({
             )}
           </section>
 
+          {isSales && party ? (
+            <div className="grid gap-2 rounded-lg border border-border bg-muted/30 p-3 text-xs sm:grid-cols-3 lg:grid-cols-4">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-muted-foreground">Customer</span>
+                <span className="font-medium">{party.name}</span>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <span className="text-muted-foreground">GSTIN</span>
+                <span className="font-mono font-medium">
+                  {party.gstin || 'Unregistered'}
+                </span>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <span className="text-muted-foreground">PAN</span>
+                <span className="font-mono font-medium">
+                  {party.pan || '—'}
+                </span>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <span className="text-muted-foreground">State / POS</span>
+                <span className="font-medium">
+                  {stateLabel(party.stateCode)}
+                </span>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <span className="text-muted-foreground">Phone</span>
+                <span className="font-medium">
+                  {party.contactPhone || '—'}
+                </span>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <span className="text-muted-foreground">Email</span>
+                <span className="truncate font-medium">
+                  {party.contactEmail || '—'}
+                </span>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <span className="text-muted-foreground">
+                  Terms / Credit limit
+                </span>
+                <span className="font-medium">
+                  {party.paymentTermsDays} days
+                  {party.creditLimit ? ` · ${formatInr(party.creditLimit)}` : ''}
+                </span>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <span className="text-muted-foreground">Billing address</span>
+                <span className="font-medium">
+                  {party.billingAddress ||
+                    [
+                      party.addressLine1,
+                      party.addressLine2,
+                      party.city,
+                      party.pincode,
+                    ]
+                      .filter(Boolean)
+                      .join(', ') ||
+                    '—'}
+                </span>
+              </div>
+            </div>
+          ) : null}
+
           <Collapsible className="group/collapsible" defaultOpen={false}>
             <CollapsibleTrigger asChild>
               <CollapsibleSectionTrigger
