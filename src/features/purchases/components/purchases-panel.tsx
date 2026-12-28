@@ -4,10 +4,7 @@ import { skipToken, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { EyeIcon, PlusIcon, PrinterIcon, TruckIcon } from 'lucide-react'
 
 import { Badge } from '#/components/ui/badge.tsx'
-import {
-  paymentStatusBadgeIntent,
-  reverseChargeBadgeIntent,
-} from '#/lib/badge-intent.ts'
+import { reverseChargeBadgeIntent } from '#/lib/badge-intent.ts'
 import { Button } from '#/components/ui/button.tsx'
 import {
   Card,
@@ -178,7 +175,6 @@ export function PurchasesPanel({
                 <TableHead className="text-right">Taxable</TableHead>
                 <TableHead className="text-right">Tax</TableHead>
                 <TableHead className="text-right">Total</TableHead>
-                <TableHead>Status</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
@@ -187,7 +183,7 @@ export function PurchasesPanel({
                 <TableRow>
                   <TableCell
                     className="py-10 text-center text-muted-foreground"
-                    colSpan={9}
+                    colSpan={8}
                   >
                     Loading purchases…
                   </TableCell>
@@ -196,7 +192,7 @@ export function PurchasesPanel({
                 <TableRow>
                   <TableCell
                     className="py-10 text-center text-muted-foreground"
-                    colSpan={9}
+                    colSpan={8}
                   >
                     No purchase bills yet.
                   </TableCell>
@@ -221,13 +217,6 @@ export function PurchasesPanel({
                     </TableCell>
                     <TableCell className="text-right font-medium text-money-out">
                       {formatInr(row.totalAmount)}
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={paymentStatusBadgeIntent(row.paymentStatus)}
-                      >
-                        {row.paymentStatus}
-                      </Badge>
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1">
