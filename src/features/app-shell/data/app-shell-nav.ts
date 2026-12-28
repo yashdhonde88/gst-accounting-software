@@ -15,6 +15,7 @@ import {
   FileBarChartIcon,
   FileSignatureIcon,
   FileTextIcon,
+  FlaskConicalIcon,
   IdCardIcon,
   LayoutDashboardIcon,
   ListTreeIcon,
@@ -65,6 +66,7 @@ export type AppNavPath =
   | '/app/ocr'
   | '/app/reports'
   | '/app/settings'
+  | '/app/demo'
 
 export type AppNavItem = {
   label: string
@@ -239,6 +241,12 @@ export const appNav: Array<AppNavSection> = [
     label: 'Settings',
     path: '/app/settings',
     icon: Settings2Icon,
+  },
+  {
+    kind: 'link',
+    label: 'Demo',
+    path: '/app/demo',
+    icon: FlaskConicalIcon,
   },
 ]
 

@@ -28,6 +28,7 @@ import { Route as AppAssistantRouteImport } from './routes/app/assistant'
 import { Route as AppAttendanceRouteImport } from './routes/app/attendance'
 import { Route as AppBankReconciliationRouteImport } from './routes/app/bank-reconciliation'
 import { Route as AppDashboardRouteImport } from './routes/app/dashboard'
+import { Route as AppDemoRouteImport } from './routes/app/demo'
 import { Route as AppExpensesRouteImport } from './routes/app/expenses'
 import { Route as AppImportsRouteImport } from './routes/app/imports'
 import { Route as AppInventoryRouteImport } from './routes/app/inventory'
@@ -179,6 +180,11 @@ const AppBankReconciliationRoute = AppBankReconciliationRouteImport.update({
 const AppDashboardRoute = AppDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDemoRoute = AppDemoRouteImport.update({
+  id: '/demo',
+  path: '/demo',
   getParentRoute: () => AppRoute,
 } as any)
 const AppExpensesRoute = AppExpensesRouteImport.update({
@@ -496,6 +502,7 @@ export interface FileRoutesByFullPath {
   '/app/attendance': typeof AppAttendanceRoute
   '/app/bank-reconciliation': typeof AppBankReconciliationRoute
   '/app/dashboard': typeof AppDashboardRoute
+  '/app/demo': typeof AppDemoRoute
   '/app/expenses': typeof AppExpensesRoute
   '/app/imports': typeof AppImportsRoute
   '/app/inventory': typeof AppInventoryRoute
@@ -574,6 +581,7 @@ export interface FileRoutesByTo {
   '/app/attendance': typeof AppAttendanceRoute
   '/app/bank-reconciliation': typeof AppBankReconciliationRoute
   '/app/dashboard': typeof AppDashboardRoute
+  '/app/demo': typeof AppDemoRoute
   '/app/expenses': typeof AppExpensesRoute
   '/app/imports': typeof AppImportsRoute
   '/app/inventory': typeof AppInventoryRoute
@@ -651,6 +659,7 @@ export interface FileRoutesById {
   '/app/attendance': typeof AppAttendanceRoute
   '/app/bank-reconciliation': typeof AppBankReconciliationRoute
   '/app/dashboard': typeof AppDashboardRoute
+  '/app/demo': typeof AppDemoRoute
   '/app/expenses': typeof AppExpensesRoute
   '/app/imports': typeof AppImportsRoute
   '/app/inventory': typeof AppInventoryRoute
@@ -731,6 +740,7 @@ export interface FileRouteTypes {
     | '/app/attendance'
     | '/app/bank-reconciliation'
     | '/app/dashboard'
+    | '/app/demo'
     | '/app/expenses'
     | '/app/imports'
     | '/app/inventory'
@@ -809,6 +819,7 @@ export interface FileRouteTypes {
     | '/app/attendance'
     | '/app/bank-reconciliation'
     | '/app/dashboard'
+    | '/app/demo'
     | '/app/expenses'
     | '/app/imports'
     | '/app/inventory'
@@ -885,6 +896,7 @@ export interface FileRouteTypes {
     | '/app/attendance'
     | '/app/bank-reconciliation'
     | '/app/dashboard'
+    | '/app/demo'
     | '/app/expenses'
     | '/app/imports'
     | '/app/inventory'
@@ -1118,6 +1130,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/app/dashboard'
       preLoaderRoute: typeof AppDashboardRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/demo': {
+      id: '/app/demo'
+      path: '/demo'
+      fullPath: '/app/demo'
+      preLoaderRoute: typeof AppDemoRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/expenses': {
@@ -1564,6 +1583,7 @@ interface AppRouteChildren {
   AppAttendanceRoute: typeof AppAttendanceRoute
   AppBankReconciliationRoute: typeof AppBankReconciliationRoute
   AppDashboardRoute: typeof AppDashboardRoute
+  AppDemoRoute: typeof AppDemoRoute
   AppExpensesRoute: typeof AppExpensesRoute
   AppImportsRoute: typeof AppImportsRoute
   AppInventoryRoute: typeof AppInventoryRoute
@@ -1596,6 +1616,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAttendanceRoute: AppAttendanceRoute,
   AppBankReconciliationRoute: AppBankReconciliationRoute,
   AppDashboardRoute: AppDashboardRoute,
+  AppDemoRoute: AppDemoRoute,
   AppExpensesRoute: AppExpensesRoute,
   AppImportsRoute: AppImportsRoute,
   AppInventoryRoute: AppInventoryRoute,
