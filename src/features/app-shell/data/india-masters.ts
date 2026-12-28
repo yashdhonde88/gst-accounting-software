@@ -92,7 +92,7 @@ export const unitOptions = [
   { label: 'Box', uqc: 'BOX' },
   { label: 'Set', uqc: 'SET' },
   { label: 'Thaan', uqc: 'MTR' },
-  { label: 'Job', uqc: 'NOS' },
+  { label: 'Liter', uqc: 'LTR' },
 ] as const
 
 export const paymentTermsOptions = [
