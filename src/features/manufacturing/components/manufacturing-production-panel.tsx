@@ -204,12 +204,12 @@ export function ManufacturingProductionPanel() {
   )
   const finishedGoodItems = React.useMemo(
     () =>
-      [...items].sort((a, b) => {
-        const aFg = a.conversionFactor === 'Finished Goods' ? 0 : 1
-        const bFg = b.conversionFactor === 'Finished Goods' ? 0 : 1
-        if (aFg !== bFg) return aFg - bFg
-        return a.name.localeCompare(b.name)
-      }),
+      items
+        .filter((item) => item.conversionFactor === 'Finished Goods')
+        .sort(
+          (a, b) =>
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+        ),
     [items],
   )
   const processes = partiesQuery.data.filter(
@@ -391,8 +391,17 @@ export function ManufacturingProductionPanel() {
       if (parsed.finishedUnit) {
         setProducedUnit(parsed.finishedUnit)
       }
-      if (parsed.finishedItemId) {
-        setFinishedItemId(parsed.finishedItemId)
+      const matchedFinished =
+        finishedGoodItems.find(
+          (entry) => entry.id === parsed.finishedItemId,
+        ) ??
+        finishedGoodItems.find(
+          (entry) =>
+            entry.name.trim().toLowerCase() ===
+            parsed.processName.trim().toLowerCase(),
+        )
+      if (matchedFinished) {
+        setFinishedItemId(matchedFinished.id)
       }
     }
   }
@@ -800,7 +809,7 @@ export function ManufacturingProductionPanel() {
                         ) : null}
                         {finishedGoodItems.length === 0 ? (
                           <div className="px-2 py-1.5 text-xs text-muted-foreground">
-                            No items found
+                            No Finished Goods items found
                           </div>
                         ) : (
                           finishedGoodItems.map((item) => (

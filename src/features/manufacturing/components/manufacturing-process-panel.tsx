@@ -147,7 +147,13 @@ export function ManufacturingProcessPanel() {
   const partiesQuery = usePartiesList()
   const createParty = useMutation(trpc.parties.create.mutationOptions())
   const updateParty = useMutation(trpc.parties.update.mutationOptions())
-  const isSaving = createParty.isPending || updateParty.isPending
+  const createItemMutation = useMutation(
+    trpc.inventory.createItem.mutationOptions(),
+  )
+  const isSaving =
+    createParty.isPending ||
+    updateParty.isPending ||
+    createItemMutation.isPending
 
   const items = itemsQuery.data
   const rawMaterialItems = items.filter(
@@ -328,42 +334,77 @@ export function ManufacturingProcessPanel() {
     }
     const validPackaging = computedPackagingRows.filter((row) => row.itemId)
 
-    const finishedItem = items.find((entry) => entry.id === finishedItemId)
-    const data: ManufacturingProcessData = {
-      processName: trimmedName,
-      finishedItemId: finishedItem?.id ?? '',
-      finishedItemName: finishedItem?.name ?? '',
-      finishedQty: finishedQty.trim() || '1',
-      finishedUnit,
-      rawItems: validRaw,
-      packagingItems: validPackaging,
-      labourCharge: (Number.isFinite(labourNum) ? labourNum : 0).toFixed(2),
-      materialCost: materialCost.toFixed(2),
-      totalCost: totalCost.toFixed(2),
-      costPerUnit: costPerUnit.toFixed(2),
-    }
-
     setFormError(null)
-    const payload = {
-      companyId,
-      name: trimmedName,
-      partyType: 'mfg_process' as const,
-      gstin: null,
-      stateCode: '27',
-      creditLimit: data.totalCost,
-      paymentTermsDays: 0,
-      pan: '',
-      addressLine1: data.finishedItemName,
-      addressLine2: data.finishedQty,
-      city: data.labourCharge,
-      pincode: '',
-      contactPhone: '',
-      contactEmail: '',
-      billingAddress: JSON.stringify(data),
-      shippingAddress: '',
-    }
-
     try {
+      let finishedItem =
+        items.find((entry) => entry.id === finishedItemId) ??
+        items.find(
+          (entry) =>
+            entry.name.trim().toLowerCase() === trimmedName.toLowerCase(),
+        )
+      let createdNewItem = false
+
+      if (!finishedItem) {
+        const firstRawItem = items.find(
+          (entry) => entry.id === validRaw[0]?.itemId,
+        )
+        finishedItem = await createItemMutation.mutateAsync({
+          companyId,
+          name: trimmedName,
+          alias: '',
+          barcode: '',
+          itemGroup: 'Finished Goods',
+          hsnCode: firstRawItem?.hsnCode || '0000',
+          gstRate: firstRawItem?.gstRate || '5.00',
+          baseUnit: finishedUnit || 'Meter',
+          alternateUnit: '[]',
+          conversionFactor: 'Finished Goods',
+          mrp: '0.00',
+          reorderLevel: '0',
+          manufactureDate: '',
+          expiryDate: '',
+          discountPercent: '0',
+          saleRateDiscount: '0.00',
+          purchaseRate: costPerUnit.toFixed(2),
+          saleRate: '0.00',
+          tracksInventory: true,
+        })
+        createdNewItem = true
+      }
+
+      const data: ManufacturingProcessData = {
+        processName: trimmedName,
+        finishedItemId: finishedItem.id,
+        finishedItemName: finishedItem.name,
+        finishedQty: finishedQty.trim() || '1',
+        finishedUnit,
+        rawItems: validRaw,
+        packagingItems: validPackaging,
+        labourCharge: (Number.isFinite(labourNum) ? labourNum : 0).toFixed(2),
+        materialCost: materialCost.toFixed(2),
+        totalCost: totalCost.toFixed(2),
+        costPerUnit: costPerUnit.toFixed(2),
+      }
+
+      const payload = {
+        companyId,
+        name: trimmedName,
+        partyType: 'mfg_process' as const,
+        gstin: null,
+        stateCode: '27',
+        creditLimit: data.totalCost,
+        paymentTermsDays: 0,
+        pan: '',
+        addressLine1: data.finishedItemName,
+        addressLine2: data.finishedQty,
+        city: data.labourCharge,
+        pincode: '',
+        contactPhone: '',
+        contactEmail: '',
+        billingAddress: JSON.stringify(data),
+        shippingAddress: '',
+      }
+
       if (editingId) {
         await updateParty.mutateAsync({ ...payload, id: editingId })
       } else {
@@ -373,11 +414,25 @@ export function ManufacturingProcessPanel() {
           payableAccountId: null,
         })
       }
-      await queryClient.invalidateQueries({
-        queryKey: trpc.parties.list.queryKey({ companyId }),
-      })
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: trpc.parties.list.queryKey({ companyId }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: trpc.inventory.listItems.queryKey({ companyId }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: trpc.inventory.listStockBalances.queryKey({ companyId }),
+        }),
+      ])
       resetForm()
-      toast.success(editingId ? 'Process updated.' : 'Process saved.')
+      toast.success(
+        editingId
+          ? 'Process updated.'
+          : createdNewItem
+            ? 'Process saved and finished good item created (0 qty).'
+            : 'Process saved.',
+      )
     } catch (error) {
       toastActionError(error, 'Could not save process')
     }
