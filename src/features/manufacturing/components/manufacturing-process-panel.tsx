@@ -399,7 +399,9 @@ export function ManufacturingProcessPanel() {
           <form className="flex flex-col gap-4" onSubmit={handleSave}>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="mfg-proc-name">Process name</Label>
+                <Label htmlFor="mfg-proc-name">
+                  Create new finish good item
+                </Label>
                 <Input
                   id="mfg-proc-name"
                   onChange={(event) => setProcessName(event.target.value)}
@@ -423,7 +425,9 @@ export function ManufacturingProcessPanel() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="min-w-28">Process name</TableHead>
+                    <TableHead className="min-w-28">
+                      Create new finish good item
+                    </TableHead>
                     <TableHead className="min-w-52">Item name</TableHead>
                     <TableHead className="w-28 min-w-24">Qty</TableHead>
                     <TableHead className="w-12" />
@@ -686,7 +690,7 @@ export function ManufacturingProcessPanel() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Process name</TableHead>
+                <TableHead>Create new finish good item</TableHead>
                 <TableHead>Item name</TableHead>
                 <TableHead>Qty</TableHead>
                 <TableHead>Packaging material</TableHead>
