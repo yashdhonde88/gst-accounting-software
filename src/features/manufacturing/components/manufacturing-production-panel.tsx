@@ -195,6 +195,17 @@ export function ManufacturingProductionPanel() {
   )
 
   const items = itemsQuery.data
+  const processes = React.useMemo(
+    () =>
+      partiesQuery.data.filter((party) => party.partyType === 'mfg_process'),
+    [partiesQuery.data],
+  )
+  const productions = partiesQuery.data.filter(
+    (party) => party.partyType === 'mfg_production',
+  )
+  const employees = partiesQuery.data.filter(
+    (party) => party.partyType === 'employee',
+  )
   const stockQtyByItemId = React.useMemo(
     () =>
       new Map(
@@ -244,15 +255,6 @@ export function ManufacturingProductionPanel() {
     }
     return options
   }, [items, processes])
-  const processes = partiesQuery.data.filter(
-    (party) => party.partyType === 'mfg_process',
-  )
-  const productions = partiesQuery.data.filter(
-    (party) => party.partyType === 'mfg_production',
-  )
-  const employees = partiesQuery.data.filter(
-    (party) => party.partyType === 'employee',
-  )
 
   const [productionDate, setProductionDate] = React.useState(() =>
     new Date().toISOString().slice(0, 10),
