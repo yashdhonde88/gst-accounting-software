@@ -443,6 +443,12 @@ export function ManufacturingProductionPanel() {
     if (!Number.isFinite(targetQty) || targetQty <= 0) {
       return failForm(setFormError, 'Produced qty must be greater than 0.')
     }
+    if (!selectedFinishedItem) {
+      return failForm(setFormError, 'Select a finished good item.')
+    }
+    if (!batchNo.trim()) {
+      return failForm(setFormError, 'Finished batch no is required.')
+    }
 
     for (const row of computedFormulaRows) {
       if (row.requiredQty <= 0) continue
@@ -485,7 +491,7 @@ export function ManufacturingProductionPanel() {
       productionDate,
       processId,
       processName: selectedProcess.processName,
-      finishedItemId: selectedFinishedItem?.id ?? '',
+      finishedItemId: selectedFinishedItem.id,
       finishedItemName: resolvedFinishedItemName,
       batchNo: batchNo.trim(),
       producedQty: formatQty(targetQty),
@@ -559,9 +565,10 @@ export function ManufacturingProductionPanel() {
         )
       }
 
-      if (selectedFinishedItem) {
-        const current = ensureBatches(selectedFinishedItem)
-        const updated = upsertPurchaseBatch(current, {
+      const finishedCurrentBatches = ensureBatches(selectedFinishedItem)
+      const finishedUpdatedBatches = upsertPurchaseBatch(
+        finishedCurrentBatches,
+        {
           batchNo: entry.batchNo || 'Default',
           manufactureDate: entry.manufactureDate || entry.productionDate,
           expiryDate: entry.expiryDate,
@@ -577,9 +584,9 @@ export function ManufacturingProductionPanel() {
             selectedFinishedItem.saleRateDiscount ||
             '0',
           stockQty: entry.producedQty,
-        })
-        batchesByItemId.set(selectedFinishedItem.id, updated)
-      }
+        },
+      )
+      batchesByItemId.set(selectedFinishedItem.id, finishedUpdatedBatches)
 
       for (const [id, nextBatches] of batchesByItemId.entries()) {
         const item = touchedItems.get(id)
@@ -606,21 +613,18 @@ export function ManufacturingProductionPanel() {
         }
       }
 
-      if (selectedFinishedItem) {
-        const producedQtyStr = formatMovementQty(targetQty)
-        if (producedQtyStr) {
-          await recordStockMovement.mutateAsync({
-            companyId,
-            itemId: selectedFinishedItem.id,
-            movementType: 'adjustment',
-            quantity: producedQtyStr,
-            unit:
-              entry.producedUnit || selectedFinishedItem.baseUnit || 'Nos',
-            referenceType: 'manufacturing_production',
-            referenceId: productionRecord.id,
-            occurredOn: entry.productionDate,
-          })
-        }
+      const producedQtyStr = formatMovementQty(targetQty)
+      if (producedQtyStr) {
+        await recordStockMovement.mutateAsync({
+          companyId,
+          itemId: selectedFinishedItem.id,
+          movementType: 'adjustment',
+          quantity: producedQtyStr,
+          unit: entry.producedUnit || selectedFinishedItem.baseUnit || 'Nos',
+          referenceType: 'manufacturing_production',
+          referenceId: productionRecord.id,
+          occurredOn: entry.productionDate,
+        })
       }
 
       await Promise.all([
@@ -785,7 +789,7 @@ export function ManufacturingProductionPanel() {
                     value={finishedItemId}
                   >
                     <SelectTrigger className="w-full" id="prod-finished-item">
-                      <SelectValue placeholder="Select finished good (optional)" />
+                      <SelectValue placeholder="Select finished good" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectGroup>
@@ -826,7 +830,8 @@ export function ManufacturingProductionPanel() {
                 <Input
                   id="prod-batch"
                   onChange={(event) => setBatchNo(event.target.value)}
-                  placeholder="Optional"
+                  placeholder="Enter batch no"
+                  required
                   value={batchNo}
                 />
               </div>
