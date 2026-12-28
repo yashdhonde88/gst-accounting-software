@@ -41,6 +41,7 @@ import { FieldGroup } from '#/features/app-shell/components/field-label.tsx'
 import { WorkspacePage } from '#/features/app-shell/components/workspace-page.tsx'
 import { stateLabel } from '#/features/app-shell/data/india-masters.ts'
 import { useWorkspace } from '#/features/app-shell/workspace-context.tsx'
+import { parseItemBatches } from '#/features/inventory/item-batches.ts'
 import { formatInr } from '#/lib/format-inr.ts'
 import { toastActionError } from '#/features/app-shell/form-error.ts'
 import {
@@ -67,7 +68,10 @@ const documentStatusLabels = {
 
 type SalesDocumentLineDraft = {
   key: string
+  itemType: string
   itemId: string
+  invoiceType: 'text' | 'retail'
+  batchNo: string
   quantity: string
   rate: string
 }
@@ -75,7 +79,10 @@ type SalesDocumentLineDraft = {
 function createEmptySalesDocumentLine(): SalesDocumentLineDraft {
   return {
     key: crypto.randomUUID(),
+    itemType: 'all',
     itemId: '',
+    invoiceType: 'text',
+    batchNo: '',
     quantity: '1',
     rate: '',
   }
@@ -113,6 +120,11 @@ export function SalesDocumentsPanel() {
       companyId && isReady ? { companyId } : skipToken,
     ),
   )
+  const stockBalancesQuery = useQuery(
+    trpc.inventory.listStockBalances.queryOptions(
+      companyId && isReady ? { companyId } : skipToken,
+    ),
+  )
 
   const createDocument = useMutation(
     trpc.salesDocuments.create.mutationOptions(),
@@ -123,6 +135,68 @@ export function SalesDocumentsPanel() {
   )
   const selectedCustomer = customers.find((party) => party.id === customerId)
   const items = itemsQuery.data ?? []
+  const stockQtyByItemId = React.useMemo(
+    () =>
+      new Map(
+        (stockBalancesQuery.data ?? []).map((entry) => [
+          entry.itemId,
+          entry.quantity,
+        ]),
+      ),
+    [stockBalancesQuery.data],
+  )
+  const itemTypes = React.useMemo(() => {
+    const set = new Set<string>([
+      'Raw Material',
+      'Finished Goods',
+      'Packaging Material',
+    ])
+    for (const item of items) {
+      if (item.conversionFactor.trim()) {
+        set.add(item.conversionFactor.trim())
+      }
+    }
+    return Array.from(set)
+  }, [items])
+
+  function getBatchesForItem(itemId: string) {
+    const matched = items.find((entry) => entry.id === itemId)
+    if (!matched) return []
+    const parsed = parseItemBatches(
+      matched,
+      stockQtyByItemId.get(matched.id) ?? '0',
+    )
+    const named = parsed.filter(
+      (entry) => entry.batchNo.toLowerCase() !== 'default',
+    )
+    return named.length > 0 ? named : parsed
+  }
+
+  function resolveBatchRate(
+    itemId: string,
+    batchNo: string,
+    invoiceType: 'text' | 'retail',
+  ) {
+    const item = items.find((entry) => entry.id === itemId)
+    if (!item) return ''
+    const batches = getBatchesForItem(itemId)
+    const batch = batches.find((entry) => entry.batchNo === batchNo)
+    if (!batch) {
+      return Number(item.mrp) > 0 ? item.mrp : item.saleRate
+    }
+    const baseRate =
+      Number(batch.mrp) > 0 ? Number(batch.mrp) : Number(batch.saleRate || item.saleRate || 0)
+    const discPct = Number(
+      invoiceType === 'retail'
+        ? batch.retailDiscountPercent
+        : batch.textDiscountPercent,
+    )
+    const net =
+      Number.isFinite(discPct) && discPct > 0
+        ? baseRate * (1 - discPct / 100)
+        : baseRate
+    return net.toFixed(2)
+  }
 
   React.useEffect(() => {
     if (!customerId && customers[0]) setCustomerId(customers[0].id)
@@ -192,7 +266,9 @@ export function SalesDocumentsPanel() {
 
       payloadLines.push({
         itemId: item.id,
-        description: item.name,
+        description: line.batchNo
+          ? `${item.name} (Batch: ${line.batchNo})`
+          : item.name,
         quantity: lineQuantity,
         unit: item.baseUnit,
         rate: line.rate || item.saleRate,
@@ -355,31 +431,164 @@ export function SalesDocumentsPanel() {
                         </Button>
                       ) : null}
                     </div>
-                    <FieldGroup label="Item">
-                      <Select
-                        onValueChange={(value) => {
-                          const item = items.find((entry) => entry.id === value)
-                          updateLine(index, {
-                            itemId: value,
-                            rate: item?.saleRate ?? line.rate,
-                          })
-                        }}
-                        value={line.itemId}
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select item" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            {items.map((item) => (
-                              <SelectItem key={item.id} value={item.id}>
-                                {item.name}
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <FieldGroup label="Item type">
+                        <Select
+                          onValueChange={(value) => {
+                            const filtered =
+                              value === 'all'
+                                ? items
+                                : items.filter(
+                                    (entry) =>
+                                      entry.conversionFactor === value,
+                                  )
+                            const nextItem = filtered.find(
+                              (entry) => entry.id === line.itemId,
+                            )
+                              ? items.find((entry) => entry.id === line.itemId)
+                              : filtered[0]
+                            updateLine(index, {
+                              itemType: value,
+                              itemId: nextItem?.id ?? '',
+                              batchNo: '',
+                              rate: nextItem
+                                ? Number(nextItem.mrp) > 0
+                                  ? nextItem.mrp
+                                  : nextItem.saleRate
+                                : '',
+                            })
+                          }}
+                          value={line.itemType}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="All types" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              <SelectItem value="all">All types</SelectItem>
+                              {itemTypes.map((typeName) => (
+                                <SelectItem key={typeName} value={typeName}>
+                                  {typeName}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      </FieldGroup>
+                      <FieldGroup label="Item name">
+                        <Select
+                          onValueChange={(value) => {
+                            const item = items.find(
+                              (entry) => entry.id === value,
+                            )
+                            updateLine(index, {
+                              itemId: value,
+                              batchNo: '',
+                              rate: item
+                                ? Number(item.mrp) > 0
+                                  ? item.mrp
+                                  : item.saleRate
+                                : line.rate,
+                            })
+                          }}
+                          value={line.itemId}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select item name" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              {(line.itemType === 'all'
+                                ? items
+                                : items.filter(
+                                    (entry) =>
+                                      entry.conversionFactor === line.itemType,
+                                  )
+                              ).map((item) => (
+                                <SelectItem key={item.id} value={item.id}>
+                                  {item.name}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      </FieldGroup>
+                      <FieldGroup label="Invoice type">
+                        <Select
+                          onValueChange={(value) => {
+                            const nextType =
+                              value === 'retail' ? 'retail' : 'text'
+                            updateLine(index, {
+                              invoiceType: nextType,
+                              rate: line.batchNo
+                                ? resolveBatchRate(
+                                    line.itemId,
+                                    line.batchNo,
+                                    nextType,
+                                  )
+                                : line.rate,
+                            })
+                          }}
+                          value={line.invoiceType}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select invoice type" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              <SelectItem value="text">Text invoice</SelectItem>
+                              <SelectItem value="retail">
+                                Retail invoice
                               </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                    </FieldGroup>
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      </FieldGroup>
+                      <FieldGroup label="Batch no">
+                        <Select
+                          onValueChange={(value) => {
+                            const nextRate = resolveBatchRate(
+                              line.itemId,
+                              value,
+                              line.invoiceType,
+                            )
+                            updateLine(index, {
+                              batchNo: value,
+                              rate: nextRate || line.rate,
+                            })
+                          }}
+                          value={line.batchNo}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select batch no" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              {getBatchesForItem(line.itemId).length === 0 ? (
+                                <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                                  No batches found
+                                </div>
+                              ) : (
+                                getBatchesForItem(line.itemId).map((batch) => {
+                                  const matchedItem = items.find(
+                                    (entry) => entry.id === line.itemId,
+                                  )
+                                  return (
+                                    <SelectItem
+                                      key={batch.batchNo}
+                                      value={batch.batchNo}
+                                    >
+                                      {batch.batchNo} — {batch.stockQty}{' '}
+                                      {matchedItem?.baseUnit ?? ''}
+                                    </SelectItem>
+                                  )
+                                })
+                              )}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      </FieldGroup>
+                    </div>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <FieldGroup label="Quantity">
                         <Input
