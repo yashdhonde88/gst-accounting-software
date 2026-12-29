@@ -40,6 +40,10 @@ import { toastActionError } from '#/features/app-shell/form-error.ts'
 import { unitOptions } from '#/features/app-shell/data/india-masters.ts'
 import { useWorkspace } from '#/features/app-shell/workspace-context.tsx'
 import {
+  formatItemNameWithCompany,
+  splitItemNameAndCompany,
+} from '#/features/inventory/components/create-item-dialog.tsx'
+import {
   useItemsList,
   usePartiesList,
 } from '#/features/masters/use-master-data.ts'
@@ -60,6 +64,7 @@ export type ProcessRawItem = {
 
 export type ManufacturingProcessData = {
   processName: string
+  companyName: string
   finishedItemId: string
   finishedItemName: string
   finishedQty: string
@@ -96,8 +101,11 @@ export function parseProcessData(party: PartyRecord): ManufacturingProcessData {
     >
     const rawItems = parseItemRows(parsed.rawItems)
     const packagingItems = parseItemRows(parsed.packagingItems)
+    const processName = String(parsed.processName ?? party.name)
+    const split = splitItemNameAndCompany(processName)
     return {
-      processName: String(parsed.processName ?? party.name),
+      processName,
+      companyName: String(parsed.companyName ?? split.companyName),
       finishedItemId: String(parsed.finishedItemId ?? ''),
       finishedItemName: String(parsed.finishedItemName ?? ''),
       finishedQty: String(parsed.finishedQty ?? '1'),
@@ -110,8 +118,10 @@ export function parseProcessData(party: PartyRecord): ManufacturingProcessData {
       costPerUnit: String(parsed.costPerUnit ?? '0.00'),
     }
   } catch {
+    const split = splitItemNameAndCompany(party.name)
     return {
       processName: party.name,
+      companyName: split.companyName,
       finishedItemId: '',
       finishedItemName: '',
       finishedQty: '1',
@@ -172,6 +182,7 @@ export function ManufacturingProcessPanel() {
 
   const [editingId, setEditingId] = React.useState<string | null>(null)
   const [processName, setProcessName] = React.useState('')
+  const [companyName, setCompanyName] = React.useState('')
   const [finishedItemId, setFinishedItemId] = React.useState('')
   const [finishedQty, setFinishedQty] = React.useState('1')
   const [finishedUnit, setFinishedUnit] = React.useState('Meter')
@@ -289,6 +300,7 @@ export function ManufacturingProcessPanel() {
   function resetForm() {
     setEditingId(null)
     setProcessName('')
+    setCompanyName('')
     setFinishedItemId('')
     setFinishedQty('1')
     setFinishedUnit('Meter')
@@ -300,8 +312,10 @@ export function ManufacturingProcessPanel() {
 
   function loadProcess(party: PartyRecord) {
     const data = parseProcessData(party)
+    const parsedName = splitItemNameAndCompany(data.processName)
     setEditingId(party.id)
-    setProcessName(data.processName)
+    setProcessName(parsedName.name)
+    setCompanyName(data.companyName || parsedName.companyName)
     setFinishedItemId(data.finishedItemId)
     setFinishedQty(data.finishedQty)
     setFinishedUnit(data.finishedUnit || 'Meter')
@@ -328,10 +342,10 @@ export function ManufacturingProcessPanel() {
           : 'Workspace is still loading. Try again in a moment.',
       )
     }
-    const trimmedName = processName.trim()
-    if (!trimmedName) {
+    if (!processName.trim()) {
       return failForm(setFormError, 'Process name is required.')
     }
+    const trimmedName = formatItemNameWithCompany(processName, companyName)
     const validRaw = computedRows.filter((row) => row.itemId)
     if (validRaw.length === 0) {
       return failForm(setFormError, 'Select at least one raw material item.')
@@ -408,6 +422,7 @@ export function ManufacturingProcessPanel() {
 
       const data: ManufacturingProcessData = {
         processName: trimmedName,
+        companyName: companyName.trim(),
         finishedItemId: finishedItem.id,
         finishedItemName: finishedItem.name,
         finishedQty: finishedQty.trim() || '1',
@@ -494,7 +509,7 @@ export function ManufacturingProcessPanel() {
         </CardHeader>
         <CardContent>
           <form className="flex flex-col gap-4" onSubmit={handleSave}>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-4">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="mfg-proc-name">
                   Create new finish good item
@@ -514,6 +529,15 @@ export function ManufacturingProcessPanel() {
                   inputMode="decimal"
                   onChange={(event) => setFinishedQty(event.target.value)}
                   value={finishedQty}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="mfg-company-name">Company name</Label>
+                <Input
+                  id="mfg-company-name"
+                  onChange={(event) => setCompanyName(event.target.value)}
+                  placeholder="Optional"
+                  value={companyName}
                 />
               </div>
               <div className="flex flex-col gap-1.5">
@@ -551,7 +575,9 @@ export function ManufacturingProcessPanel() {
                   {computedRows.map((row, index) => (
                     <TableRow key={row.key}>
                       <TableCell className="text-xs text-muted-foreground">
-                        {processName.trim() || `Step ${index + 1}`}
+                        {processName.trim()
+                          ? formatItemNameWithCompany(processName, companyName)
+                          : `Step ${index + 1}`}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1">

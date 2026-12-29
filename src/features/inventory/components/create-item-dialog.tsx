@@ -55,7 +55,7 @@ const emptyForm = {
   tracksInventory: 'yes',
 }
 
-function splitItemNameAndCompany(rawName: string): {
+export function splitItemNameAndCompany(rawName: string): {
   name: string
   companyName: string
 } {
@@ -66,7 +66,10 @@ function splitItemNameAndCompany(rawName: string): {
   return { name: match[1].trim(), companyName: match[2].trim() }
 }
 
-function formatItemNameWithCompany(name: string, companyName: string): string {
+export function formatItemNameWithCompany(
+  name: string,
+  companyName: string,
+): string {
   const base = name.trim()
   const company = companyName.trim()
   return company ? `${base} (${company})` : base
