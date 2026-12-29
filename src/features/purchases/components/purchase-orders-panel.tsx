@@ -59,7 +59,6 @@ type PurchaseOrderLineDraft = {
   key: string
   itemId: string
   quantity: string
-  rate: string
 }
 
 function createEmptyPurchaseOrderLine(): PurchaseOrderLineDraft {
@@ -67,7 +66,6 @@ function createEmptyPurchaseOrderLine(): PurchaseOrderLineDraft {
     key: crypto.randomUUID(),
     itemId: '',
     quantity: '1',
-    rate: '',
   }
 }
 
@@ -127,7 +125,6 @@ export function PurchaseOrdersPanel() {
           ? {
               ...line,
               itemId: items[0].id,
-              rate: items[0].purchaseRate,
             }
           : line,
       )
@@ -149,7 +146,6 @@ export function PurchaseOrdersPanel() {
       {
         ...createEmptyPurchaseOrderLine(),
         itemId: nextItem?.id ?? '',
-        rate: nextItem?.purchaseRate ?? '',
       },
     ])
   }
@@ -183,7 +179,7 @@ export function PurchaseOrdersPanel() {
         description: item.name,
         quantity: lineQuantity,
         unit: item.baseUnit,
-        rate: line.rate || item.purchaseRate,
+        rate: item.purchaseRate || '0.00',
         gstRate: item.gstRate,
       })
     }
@@ -209,7 +205,6 @@ export function PurchaseOrdersPanel() {
         {
           ...createEmptyPurchaseOrderLine(),
           itemId: items[0]?.id ?? '',
-          rate: items[0]?.purchaseRate ?? '',
         },
       ])
       toast.success('Purchase order created.')
@@ -310,10 +305,8 @@ export function PurchaseOrdersPanel() {
                     <FieldGroup label="Item">
                       <Select
                         onValueChange={(value) => {
-                          const item = items.find((entry) => entry.id === value)
                           updateLine(index, {
                             itemId: value,
-                            rate: item?.purchaseRate ?? line.rate,
                           })
                         }}
                         value={line.itemId}
@@ -332,24 +325,14 @@ export function PurchaseOrdersPanel() {
                         </SelectContent>
                       </Select>
                     </FieldGroup>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <FieldGroup label="Quantity">
-                        <Input
-                          onChange={(event) =>
-                            updateLine(index, { quantity: event.target.value })
-                          }
-                          value={line.quantity}
-                        />
-                      </FieldGroup>
-                      <FieldGroup label="Rate">
-                        <Input
-                          onChange={(event) =>
-                            updateLine(index, { rate: event.target.value })
-                          }
-                          value={line.rate}
-                        />
-                      </FieldGroup>
-                    </div>
+                    <FieldGroup label="Quantity">
+                      <Input
+                        onChange={(event) =>
+                          updateLine(index, { quantity: event.target.value })
+                        }
+                        value={line.quantity}
+                      />
+                    </FieldGroup>
                   </div>
                 ))}
                 <Button onClick={addLine} type="button" variant="outline">
