@@ -11,6 +11,7 @@ import {
 } from '#/features/dashboard/dashboard-summary-service.ts'
 import { buildGstr3bReport } from '#/features/gst/gstr3b-report-service.ts'
 import { buildGstDocuments } from '#/features/gst/gst-report-documents.ts'
+import { parseItemBatches } from '#/features/inventory/item-batches.ts'
 import {
   isAtOrBelowReorderLevel,
   toStockQuantity,
@@ -30,7 +31,10 @@ import type {
 } from '#/features/dashboard/attention-queue.ts'
 import type { DashboardSummaryRepository } from '#/features/dashboard/dashboard-summary-service.ts'
 import type { ExpenseRepository } from '#/features/expenses/expense-service.ts'
-import type { ItemRepository } from '#/features/inventory/item-service.ts'
+import type {
+  ItemRecord,
+  ItemRepository,
+} from '#/features/inventory/item-service.ts'
 import type { StockBalanceRepository } from '#/features/inventory/stock-movement-service.ts'
 import type { PartyOpeningBalanceRepository } from '#/features/parties/party-opening-balance-service.ts'
 import type { PartyRepository } from '#/features/parties/party-service.ts'
@@ -141,6 +145,13 @@ export type OwnerDashboardSnapshot = {
     total: string
     cashTotal: string
     bankTotal: string
+    expensesTotal: string
+  }
+  inventory: {
+    total: string
+    rawMaterial: string
+    finishedGoods: string
+    packagingMaterial: string
   }
   /** Ranked "needs attention" rows, already filtered to what this caller may see. */
   attention: Array<AttentionItem>
@@ -363,6 +374,7 @@ async function computeCollectionInRange(
 
   let cashTotal = new Decimal(0)
   let bankTotal = new Decimal(0)
+  let expensesTotal = new Decimal(0)
 
   for (const entry of entries) {
     if (entry.entryDate < startDate || entry.entryDate > endDate) continue
@@ -370,8 +382,10 @@ async function computeCollectionInRange(
     for (const line of entry.lines) {
       if (cashIds.has(line.ledgerAccountId)) {
         cashTotal = cashTotal.plus(line.debit)
+        expensesTotal = expensesTotal.plus(line.credit)
       } else if (bankIds.has(line.ledgerAccountId)) {
         bankTotal = bankTotal.plus(line.debit)
+        expensesTotal = expensesTotal.plus(line.credit)
       }
     }
   }
@@ -380,6 +394,70 @@ async function computeCollectionInRange(
     total: cashTotal.plus(bankTotal).toFixed(2),
     cashTotal: cashTotal.toFixed(2),
     bankTotal: bankTotal.toFixed(2),
+    expensesTotal: expensesTotal.toFixed(2),
+  }
+}
+
+function computeItemStockValue(
+  item: ItemRecord,
+  balance: { quantity: string; value: string } | undefined,
+): Decimal {
+  const raw = item.alternateUnit.trim()
+  if (raw.startsWith('[')) {
+    const batches = parseItemBatches(item, balance?.quantity ?? '0')
+    let batchValue = new Decimal(0)
+    for (const batch of batches) {
+      const qty = new Decimal(batch.stockQty || '0')
+      const rate = new Decimal(batch.purchaseRate || item.purchaseRate || '0')
+      if (qty.gt(0) && rate.gt(0)) {
+        batchValue = batchValue.plus(qty.times(rate))
+      }
+    }
+    if (batchValue.gt(0)) {
+      return batchValue
+    }
+  }
+  if (balance && new Decimal(balance.value || '0').gt(0)) {
+    return new Decimal(balance.value)
+  }
+  const qty = new Decimal(balance?.quantity || '0')
+  const rate = new Decimal(item.purchaseRate || '0')
+  return qty.gt(0) && rate.gt(0) ? qty.times(rate) : new Decimal(0)
+}
+
+async function computeInventoryBreakdown(
+  deps: Pick<OwnerDashboardDeps, 'items' | 'stockBalances'>,
+  companyId: string,
+) {
+  const [items, balances] = await Promise.all([
+    deps.items.listByCompanyId(companyId),
+    deps.stockBalances.listBalancesByCompany(companyId),
+  ])
+  const balanceByItemId = new Map(
+    balances.map((balance) => [balance.itemId, balance]),
+  )
+
+  let rawMaterial = new Decimal(0)
+  let finishedGoods = new Decimal(0)
+  let packagingMaterial = new Decimal(0)
+
+  for (const item of items) {
+    const value = computeItemStockValue(item, balanceByItemId.get(item.id))
+    if (value.lte(0)) continue
+    if (item.conversionFactor === 'Finished Goods') {
+      finishedGoods = finishedGoods.plus(value)
+    } else if (item.conversionFactor === 'Packaging Material') {
+      packagingMaterial = packagingMaterial.plus(value)
+    } else {
+      rawMaterial = rawMaterial.plus(value)
+    }
+  }
+
+  return {
+    total: rawMaterial.plus(finishedGoods).plus(packagingMaterial).toFixed(2),
+    rawMaterial: rawMaterial.toFixed(2),
+    finishedGoods: finishedGoods.toFixed(2),
+    packagingMaterial: packagingMaterial.toFixed(2),
   }
 }
 
@@ -611,6 +689,13 @@ function emptyFinancialSnapshot(
       total: '0.00',
       cashTotal: '0.00',
       bankTotal: '0.00',
+      expensesTotal: '0.00',
+    },
+    inventory: {
+      total: '0.00',
+      rawMaterial: '0.00',
+      finishedGoods: '0.00',
+      packagingMaterial: '0.00',
     },
     attention,
   }
@@ -749,6 +834,7 @@ export async function getOwnerDashboardSnapshot(
     expenseRows,
     cashFlow,
     collection,
+    inventoryBreakdown,
     cashBankBalance,
     receivablesAgeing,
     payablesAgeing,
@@ -780,6 +866,7 @@ export async function getOwnerDashboardSnapshot(
       periodWindow.currentStart,
       periodWindow.currentEnd,
     ),
+    computeInventoryBreakdown(deps, companyId),
     computeCashBankBalance(deps, companyId),
     buildReceivablesAgeing(
       {
@@ -1006,6 +1093,7 @@ export async function getOwnerDashboardSnapshot(
       netGstPayable: gstMtd.netGstPayable,
     },
     collection,
+    inventory: inventoryBreakdown,
     attention,
   }
 }

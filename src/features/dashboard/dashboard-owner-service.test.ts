@@ -1111,6 +1111,81 @@ describe('getOwnerDashboardSnapshot money position and setup', () => {
       ],
     })
 
+    const items = new InMemoryItemRepository()
+    await items.create(
+      baseItem({
+        id: 'raw-1',
+        name: 'Milk',
+        conversionFactor: 'Raw Material',
+        purchaseRate: '40.00',
+        alternateUnit: JSON.stringify([
+          {
+            batchNo: 'RM-1',
+            manufactureDate: '2026-07-01',
+            expiryDate: '',
+            purchaseRate: '40.00',
+            mrp: '0.00',
+            saleRate: '0.00',
+            textDiscountPercent: '0',
+            retailDiscountPercent: '0',
+            stockQty: '10',
+          },
+        ]),
+      }),
+    )
+    await items.create(
+      baseItem({
+        id: 'fg-1',
+        name: 'Paneer',
+        conversionFactor: 'Finished Goods',
+        purchaseRate: '200.00',
+        alternateUnit: JSON.stringify([
+          {
+            batchNo: 'FG-1',
+            manufactureDate: '2026-07-10',
+            expiryDate: '',
+            purchaseRate: '200.00',
+            mrp: '250.00',
+            saleRate: '220.00',
+            textDiscountPercent: '0',
+            retailDiscountPercent: '0',
+            stockQty: '3',
+          },
+        ]),
+      }),
+    )
+    await items.create(
+      baseItem({
+        id: 'pkg-1',
+        name: 'Box',
+        conversionFactor: 'Packaging Material',
+        purchaseRate: '15.00',
+        alternateUnit: JSON.stringify([
+          {
+            batchNo: 'PK-1',
+            manufactureDate: '2026-07-01',
+            expiryDate: '',
+            purchaseRate: '15.00',
+            mrp: '0.00',
+            saleRate: '0.00',
+            textDiscountPercent: '0',
+            retailDiscountPercent: '0',
+            stockQty: '20',
+          },
+        ]),
+      }),
+    )
+    await postLedgerEntry(postings, {
+      companyId,
+      entryDate: asOfDate,
+      narration: 'Daily bank expense',
+      voucherType: 'payment',
+      lines: [
+        { ledgerAccountId: 'sales', debit: '50.00', credit: '0.00' },
+        { ledgerAccountId: 'bank', debit: '0.00', credit: '50.00' },
+      ],
+    })
+
     const deps = {
       summaries,
       invoices,
@@ -1119,7 +1194,7 @@ describe('getOwnerDashboardSnapshot money position and setup', () => {
       expenses: new InMemoryExpenseRepository(),
       postings,
       ledgers,
-      items: new InMemoryItemRepository(),
+      items,
       stockBalances: new InMemoryStockStore(),
       notes: new InMemoryCreditDebitNoteRepository(),
     }
@@ -1137,6 +1212,13 @@ describe('getOwnerDashboardSnapshot money position and setup', () => {
       total: '150.00',
       cashTotal: '150.00',
       bankTotal: '0.00',
+      expensesTotal: '50.00',
+    })
+    expect(daily.inventory).toEqual({
+      total: '1300.00',
+      rawMaterial: '400.00',
+      finishedGoods: '600.00',
+      packagingMaterial: '300.00',
     })
 
     const yearly = await getOwnerDashboardSnapshot(deps, companyId, asOfDate, '24', {
@@ -1148,6 +1230,7 @@ describe('getOwnerDashboardSnapshot money position and setup', () => {
       total: '850.00',
       cashTotal: '150.00',
       bankTotal: '700.00',
+      expensesTotal: '50.00',
     })
 
     const custom = await getOwnerDashboardSnapshot(deps, companyId, asOfDate, '24', {
@@ -1161,6 +1244,7 @@ describe('getOwnerDashboardSnapshot money position and setup', () => {
       total: '450.00',
       cashTotal: '150.00',
       bankTotal: '300.00',
+      expensesTotal: '50.00',
     })
   })
 })

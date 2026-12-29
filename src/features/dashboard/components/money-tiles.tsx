@@ -5,7 +5,6 @@ import { Card, CardContent } from '#/components/ui/card.tsx'
 import { CountUpNumber } from '#/components/ui/count-up.tsx'
 import { Skeleton } from '#/components/ui/skeleton.tsx'
 import { moneyTone } from '#/features/dashboard/money-tone.ts'
-import { computeNetPosition } from '#/features/dashboard/net-position.ts'
 import { formatShortDate } from '#/lib/calendar-date.ts'
 import { formatInr } from '#/lib/format-inr.ts'
 import { cn } from '#/lib/utils.ts'
@@ -87,38 +86,44 @@ export function MoneyTiles({
     )
   }
 
-  const { balances, collection } = snapshot
+  const { balances, collection, inventory } = snapshot
   const overdue = Number(balances.receivableOverdue)
   const dueSoon = Number(balances.payableDueThisWeek)
   const activeDate = selectedDate || snapshot.asOfDate
-  const collectionTileLabel =
+  const banksTileLabel =
     period === 'daily'
-      ? `Total collection (${formatShortDate(activeDate)})`
+      ? `Banks (${formatShortDate(activeDate)})`
       : period === 'yearly'
-        ? `Total collection (${activeDate.slice(0, 4)})`
+        ? `Banks (${activeDate.slice(0, 4)})`
         : period === 'custom' && customFrom && customTo
-          ? `Total collection (${formatShortDate(customFrom)} – ${formatShortDate(customTo)})`
-          : 'Total collection (This month)'
+          ? `Banks (${formatShortDate(customFrom)} – ${formatShortDate(customTo)})`
+          : 'Banks (This month)'
 
   const tiles: Array<Tile> = [
     {
-      key: 'collection',
-      label: collectionTileLabel,
-      value: collection.total,
+      key: 'inventory',
+      label: 'Total inventory value',
+      value: inventory.total,
       toneClassName: 'text-foreground',
-      to: '/app/accounts',
+      to: '/app/inventory',
       footer: (
-        <div className="mt-1 grid grid-cols-2 gap-2 border-t border-border/60 pt-2 text-xs">
+        <div className="mt-1 grid grid-cols-3 gap-2 border-t border-border/60 pt-2 text-xs">
           <div className="flex min-w-0 flex-col">
-            <span className="truncate text-muted-foreground">Cash</span>
+            <span className="truncate text-muted-foreground">Raw</span>
             <span className="truncate font-medium tabular-nums text-foreground">
-              {formatInr(collection.cashTotal)}
+              {formatInr(inventory.rawMaterial)}
             </span>
           </div>
           <div className="flex min-w-0 flex-col">
-            <span className="truncate text-muted-foreground">Banks</span>
+            <span className="truncate text-muted-foreground">Finish</span>
             <span className="truncate font-medium tabular-nums text-foreground">
-              {formatInr(collection.bankTotal)}
+              {formatInr(inventory.finishedGoods)}
+            </span>
+          </div>
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-muted-foreground">Packaging</span>
+            <span className="truncate font-medium tabular-nums text-foreground">
+              {formatInr(inventory.packagingMaterial)}
             </span>
           </div>
         </div>
@@ -157,15 +162,26 @@ export function MoneyTiles({
         ),
     },
     {
-      key: 'cash',
-      label: 'Cash and bank',
+      key: 'banks',
+      label: banksTileLabel,
       value: balances.cashBankBalance,
       toneClassName: 'text-foreground',
-      to: '/app/reports',
+      to: '/app/accounts',
       footer: (
-        <span className={footerClassName}>
-          Net position {formatInr(computeNetPosition(balances))}
-        </span>
+        <div className="mt-1 grid grid-cols-2 gap-2 border-t border-border/60 pt-2 text-xs">
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-muted-foreground">Income</span>
+            <span className="truncate font-medium tabular-nums text-money-in">
+              {formatInr(collection.total)}
+            </span>
+          </div>
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-muted-foreground">Expenses</span>
+            <span className="truncate font-medium tabular-nums text-money-out">
+              {formatInr(collection.expensesTotal)}
+            </span>
+          </div>
+        </div>
       ),
     },
   ]
