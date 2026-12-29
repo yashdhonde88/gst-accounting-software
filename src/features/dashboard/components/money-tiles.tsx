@@ -87,17 +87,16 @@ export function MoneyTiles({
   }
 
   const { balances, collection, inventory } = snapshot
-  const overdue = Number(balances.receivableOverdue)
   const dueSoon = Number(balances.payableDueThisWeek)
   const activeDate = selectedDate || snapshot.asOfDate
-  const banksTileLabel =
+  const periodLabel =
     period === 'daily'
-      ? `Banks (${formatShortDate(activeDate)})`
+      ? formatShortDate(activeDate)
       : period === 'yearly'
-        ? `Banks (${activeDate.slice(0, 4)})`
+        ? activeDate.slice(0, 4)
         : period === 'custom' && customFrom && customTo
-          ? `Banks (${formatShortDate(customFrom)} – ${formatShortDate(customTo)})`
-          : 'Banks (This month)'
+          ? `${formatShortDate(customFrom)} – ${formatShortDate(customTo)}`
+          : 'This month'
 
   const tiles: Array<Tile> = [
     {
@@ -130,20 +129,27 @@ export function MoneyTiles({
       ),
     },
     {
-      key: 'receivable',
-      label: 'To collect',
-      value: balances.receivableTotal,
+      key: 'collection',
+      label: `Total collection (${periodLabel})`,
+      value: collection.total,
       toneClassName: 'text-money-in',
-      to: '/app/reports',
-      search: { tab: 'ageing' },
-      footer:
-        overdue > 0 ? (
-          <span className="truncate text-xs font-medium text-destructive">
-            {formatInr(overdue)} overdue
-          </span>
-        ) : (
-          <span className={footerClassName}>Nothing overdue</span>
-        ),
+      to: '/app/accounts',
+      footer: (
+        <div className="mt-1 grid grid-cols-2 gap-2 border-t border-border/60 pt-2 text-xs">
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-muted-foreground">Cash</span>
+            <span className="truncate font-medium tabular-nums text-foreground">
+              {formatInr(collection.cashTotal)}
+            </span>
+          </div>
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-muted-foreground">Banks</span>
+            <span className="truncate font-medium tabular-nums text-foreground">
+              {formatInr(collection.bankTotal)}
+            </span>
+          </div>
+        </div>
+      ),
     },
     {
       key: 'payable',
@@ -163,7 +169,7 @@ export function MoneyTiles({
     },
     {
       key: 'banks',
-      label: banksTileLabel,
+      label: `Banks (${periodLabel})`,
       value: balances.cashBankBalance,
       toneClassName: 'text-foreground',
       to: '/app/accounts',
