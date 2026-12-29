@@ -292,6 +292,11 @@ export function PartiesPanel({
                         : 'receivable')) === 'payable'
                       ? 'Credit (Cr)'
                       : 'Debit (Dr)'
+                  const isNonGstAccount =
+                    party.partyType === 'income' ||
+                    party.partyType === 'expense' ||
+                    party.partyType === 'bank' ||
+                    party.partyType === 'bank_loan'
                   return (
                     <TableRow key={party.id}>
                       <TableCell className="font-medium">
@@ -317,10 +322,14 @@ export function PartiesPanel({
                       ) : (
                         <>
                           <TableCell className="font-mono text-xs">
-                            {party.gstin ?? 'Unregistered'}
+                            {isNonGstAccount
+                              ? '—'
+                              : (party.gstin ?? 'Unregistered')}
                           </TableCell>
                           <TableCell className="truncate">
-                            {stateLabel(party.stateCode)}
+                            {isNonGstAccount
+                              ? '—'
+                              : stateLabel(party.stateCode)}
                           </TableCell>
                           <TableCell className="truncate">
                             {party.city || '—'}
