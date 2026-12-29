@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { skipToken, useQuery } from '@tanstack/react-query'
-import { TrendingUpIcon } from 'lucide-react'
+import { TrendingUpIcon, FileTextIcon } from 'lucide-react'
 import { Suspense, lazy, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 
@@ -22,6 +22,7 @@ import { ActivityCard } from '#/features/dashboard/components/activity-card.tsx'
 import { AttentionQueueCard } from '#/features/dashboard/components/attention-queue-card.tsx'
 import { GstMonthCard } from '#/features/dashboard/components/gst-month-card.tsx'
 import { MoneyTiles } from '#/features/dashboard/components/money-tiles.tsx'
+import { SalesInvoiceReportDialog } from '#/features/dashboard/components/sales-invoice-report-dialog.tsx'
 import { SetupChecklistCard } from '#/features/dashboard/components/setup-checklist-card.tsx'
 import { TopDuesCard } from '#/features/dashboard/components/top-dues-card.tsx'
 import {
@@ -96,6 +97,7 @@ export function DashboardContent() {
   const { capabilities, companyId, company, isReady } = useWorkspace()
   const todayDate = localCalendarDate()
   const [selectedDate, setSelectedDate] = useState(todayDate)
+  const [reportOpen, setReportOpen] = useState(false)
   const isToday = selectedDate === todayDate
   const snapshotQuery = useQuery(
     trpc.dashboard.getOwnerSnapshot.queryOptions(
@@ -154,6 +156,17 @@ export function DashboardContent() {
     <WorkspacePage
       actions={
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          {canViewReports ? (
+            <Button
+              onClick={() => setReportOpen(true)}
+              size="default"
+              type="button"
+              variant="outline"
+            >
+              <FileTextIcon data-icon="inline-start" />
+              Sale invoice report
+            </Button>
+          ) : null}
           {!isToday ? (
             <Button
               onClick={() => setSelectedDate(todayDate)}
@@ -258,6 +271,13 @@ export function DashboardContent() {
           ) : null}
         </div>
       )}
+      {canViewReports ? (
+        <SalesInvoiceReportDialog
+          onOpenChange={setReportOpen}
+          open={reportOpen}
+          selectedDate={selectedDate}
+        />
+      ) : null}
     </WorkspacePage>
   )
 }
