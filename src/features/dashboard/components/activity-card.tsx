@@ -22,7 +22,10 @@ import { formatShortDate } from '#/lib/calendar-date.ts'
 import { formatInr } from '#/lib/format-inr.ts'
 import { cn } from '#/lib/utils.ts'
 
-import type { OwnerDashboardSnapshot } from '#/features/dashboard/dashboard-owner-service.ts'
+import type {
+  DashboardPeriod,
+  OwnerDashboardSnapshot,
+} from '#/features/dashboard/dashboard-owner-service.ts'
 import type {
   MonthCompareView,
   MonthFigure,
@@ -103,13 +106,23 @@ export function ActivityCard({
   monthView,
   selectedDate,
   snapshot,
+  dashboardPeriod = 'monthly',
 }: {
   isToday: boolean
   monthView: MonthCompareView | null
   selectedDate: string
   snapshot: OwnerDashboardSnapshot | undefined
+  dashboardPeriod?: DashboardPeriod
 }) {
   const [period, setPeriod] = useState<'day' | 'month'>('day')
+  const secondTabLabel =
+    dashboardPeriod === 'daily'
+      ? 'Day summary'
+      : dashboardPeriod === 'yearly'
+        ? 'This year'
+        : dashboardPeriod === 'custom'
+          ? 'Custom range'
+          : 'This month'
 
   return (
     <Card>
@@ -123,7 +136,7 @@ export function ActivityCard({
             <TabsTrigger value="day">
               {isToday ? 'Today' : formatShortDate(selectedDate)}
             </TabsTrigger>
-            <TabsTrigger value="month">This month</TabsTrigger>
+            <TabsTrigger value="month">{secondTabLabel}</TabsTrigger>
           </TabsList>
         </Tabs>
       </CardHeader>

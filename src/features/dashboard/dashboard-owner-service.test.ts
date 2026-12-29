@@ -992,4 +992,94 @@ describe('getOwnerDashboardSnapshot money position and setup', () => {
     const done = await snapshot({ parties, items, invoices })
     expect(done.setup).toEqual({ hasParty: true, hasItem: true, hasSale: true })
   })
+
+  test('computes sales and GST totals for daily, yearly, and custom periods', async () => {
+    const summaries = new InMemoryDashboardSummaryRepository()
+    const invoices = new InMemorySalesInvoiceRepository()
+    await summaries.save({
+      companyId,
+      summaryDate: '2026-03-10',
+      salesTotal: '200.00',
+      purchaseTotal: '50.00',
+    })
+    await summaries.save({
+      companyId,
+      summaryDate: '2026-07-10',
+      salesTotal: '300.00',
+      purchaseTotal: '100.00',
+    })
+    await summaries.save({
+      companyId,
+      summaryDate: asOfDate,
+      salesTotal: '150.00',
+      purchaseTotal: '20.00',
+    })
+    await invoices.create(
+      baseInvoice({
+        id: 'mar',
+        invoiceNumber: 'INV-MAR',
+        invoiceDate: '2026-03-10',
+        taxableAmount: '200.00',
+        totalGstAmount: '0.00',
+        totalAmount: '200.00',
+      }),
+    )
+    await invoices.create(
+      baseInvoice({
+        id: 'jul',
+        invoiceNumber: 'INV-JUL',
+        invoiceDate: '2026-07-10',
+        taxableAmount: '300.00',
+        totalGstAmount: '0.00',
+        totalAmount: '300.00',
+      }),
+    )
+    await invoices.create(
+      baseInvoice({
+        id: 'day',
+        invoiceNumber: 'INV-DAY',
+        invoiceDate: asOfDate,
+        taxableAmount: '150.00',
+        totalGstAmount: '0.00',
+        totalAmount: '150.00',
+      }),
+    )
+
+    const deps = {
+      summaries,
+      invoices,
+      bills: new InMemoryPurchaseBillRepository(),
+      parties: new InMemoryPartyRepository(),
+      expenses: new InMemoryExpenseRepository(),
+      postings: new InMemoryLedgerPostingRepository(),
+      ledgers: new InMemoryLedgerAccountRepository(),
+      items: new InMemoryItemRepository(),
+      stockBalances: new InMemoryStockStore(),
+      notes: new InMemoryCreditDebitNoteRepository(),
+    }
+    const baseOpts = {
+      includeReports: true,
+      capabilities: ['view', 'view_reports'] as const,
+    }
+
+    const daily = await getOwnerDashboardSnapshot(deps, companyId, asOfDate, '24', {
+      ...baseOpts,
+      period: 'daily',
+    })
+    expect(daily.monthCompare.current.salesTotal).toBe('150.00')
+
+    const yearly = await getOwnerDashboardSnapshot(deps, companyId, asOfDate, '24', {
+      ...baseOpts,
+      period: 'yearly',
+    })
+    expect(yearly.monthCompare.current.salesTotal).toBe('650.00')
+
+    const custom = await getOwnerDashboardSnapshot(deps, companyId, asOfDate, '24', {
+      ...baseOpts,
+      period: 'custom',
+      customFrom: '2026-07-01',
+      customTo: '2026-07-15',
+    })
+    expect(custom.monthCompare.current.salesTotal).toBe('450.00')
+  })
 })

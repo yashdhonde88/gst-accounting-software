@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { skipToken, useQuery } from '@tanstack/react-query'
-import { TrendingUpIcon, FileTextIcon } from 'lucide-react'
+import { TrendingUpIcon } from 'lucide-react'
 import { Suspense, lazy, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 
@@ -15,6 +15,7 @@ import {
 } from '#/components/ui/card.tsx'
 import { DatePicker } from '#/components/ui/date-picker.tsx'
 import { Skeleton } from '#/components/ui/skeleton.tsx'
+import { Tabs, TabsList, TabsTrigger } from '#/components/ui/tabs.tsx'
 import { QuickActionsBar } from '#/features/app-shell/components/quick-actions.tsx'
 import { WorkspacePage } from '#/features/app-shell/components/workspace-page.tsx'
 import { useWorkspace } from '#/features/app-shell/workspace-context.tsx'
@@ -22,8 +23,8 @@ import { ActivityCard } from '#/features/dashboard/components/activity-card.tsx'
 import { AttentionQueueCard } from '#/features/dashboard/components/attention-queue-card.tsx'
 import { GstMonthCard } from '#/features/dashboard/components/gst-month-card.tsx'
 import { MoneyTiles } from '#/features/dashboard/components/money-tiles.tsx'
-import { SalesInvoiceReportDialog } from '#/features/dashboard/components/sales-invoice-report-dialog.tsx'
 import { SetupChecklistCard } from '#/features/dashboard/components/setup-checklist-card.tsx'
+import type { DashboardPeriod } from '#/features/dashboard/dashboard-owner-service.ts'
 import { TopDuesCard } from '#/features/dashboard/components/top-dues-card.tsx'
 import {
   buildMonthCompareView,
@@ -97,7 +98,11 @@ export function DashboardContent() {
   const { capabilities, companyId, company, isReady } = useWorkspace()
   const todayDate = localCalendarDate()
   const [selectedDate, setSelectedDate] = useState(todayDate)
-  const [reportOpen, setReportOpen] = useState(false)
+  const [period, setPeriod] = useState<DashboardPeriod>('monthly')
+  const [customFrom, setCustomFrom] = useState(
+    `${todayDate.slice(0, 7)}-01`,
+  )
+  const [customTo, setCustomTo] = useState(todayDate)
   const isToday = selectedDate === todayDate
   const snapshotQuery = useQuery(
     trpc.dashboard.getOwnerSnapshot.queryOptions(
@@ -106,6 +111,10 @@ export function DashboardContent() {
             companyId,
             asOfDate: selectedDate,
             companyStateCode: company?.stateCode ?? '27',
+            period,
+            ...(period === 'custom'
+              ? { customFrom, customTo }
+              : {}),
           }
         : skipToken,
     ),
@@ -156,38 +165,70 @@ export function DashboardContent() {
     <WorkspacePage
       actions={
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          {canViewReports ? (
-            <Button
-              onClick={() => setReportOpen(true)}
-              size="default"
-              type="button"
-              variant="outline"
-            >
-              <FileTextIcon data-icon="inline-start" />
-              Sale invoice report
-            </Button>
-          ) : null}
-          {!isToday ? (
-            <Button
-              onClick={() => setSelectedDate(todayDate)}
-              size="default"
-              variant="outline"
-            >
-              Today
-            </Button>
-          ) : null}
-          <DatePicker
-            align="end"
-            className="w-full min-w-0 sm:w-auto sm:min-w-32"
-            max={todayDate}
-            onChange={setSelectedDate}
-            size="default"
-            value={selectedDate}
-            variant="toolbar"
-          />
+          <Tabs
+            onValueChange={(value) => setPeriod(value as DashboardPeriod)}
+            value={period}
+          >
+            <TabsList>
+              <TabsTrigger value="daily">Daily</TabsTrigger>
+              <TabsTrigger value="monthly">Monthly</TabsTrigger>
+              <TabsTrigger value="yearly">Yearly</TabsTrigger>
+              <TabsTrigger value="custom">Customize</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          {period === 'custom' ? (
+            <>
+              <DatePicker
+                align="end"
+                className="w-full min-w-0 sm:w-auto sm:min-w-28"
+                max={todayDate}
+                onChange={setCustomFrom}
+                size="default"
+                value={customFrom}
+                variant="toolbar"
+              />
+              <span className="text-xs text-muted-foreground">to</span>
+              <DatePicker
+                align="end"
+                className="w-full min-w-0 sm:w-auto sm:min-w-28"
+                max={todayDate}
+                onChange={setCustomTo}
+                size="default"
+                value={customTo}
+                variant="toolbar"
+              />
+            </>
+          ) : (
+            <>
+              {!isToday ? (
+                <Button
+                  onClick={() => setSelectedDate(todayDate)}
+                  size="default"
+                  variant="outline"
+                >
+                  Today
+                </Button>
+              ) : null}
+              <DatePicker
+                align="end"
+                className="w-full min-w-0 sm:w-auto sm:min-w-32"
+                max={todayDate}
+                onChange={setSelectedDate}
+                size="default"
+                value={selectedDate}
+                variant="toolbar"
+              />
+            </>
+          )}
         </div>
       }
-      description={formatDayHeading(selectedDate)}
+      description={
+        period === 'custom'
+          ? `${formatShortDate(customFrom)} – ${formatShortDate(customTo)}`
+          : period === 'yearly'
+            ? `Year ${selectedDate.slice(0, 4)}`
+            : formatDayHeading(selectedDate)
+      }
       title="Dashboard"
     >
       <div className={revealClassName} style={revealStyle(0)}>
@@ -196,7 +237,14 @@ export function DashboardContent() {
 
       {canViewReports ? (
         <div className={revealClassName} style={revealStyle(1)}>
-          <MoneyTiles sales={salesFigure} snapshot={snapshot} />
+          <MoneyTiles
+            customFrom={customFrom}
+            customTo={customTo}
+            period={period}
+            sales={salesFigure}
+            selectedDate={selectedDate}
+            snapshot={snapshot}
+          />
         </div>
       ) : null}
 
@@ -228,9 +276,11 @@ export function DashboardContent() {
               <Card>
                 <CardHeader>
                   <CardTitle className="text-base">
-                    {isToday
-                      ? 'Last 7 days'
-                      : `7 days to ${formatShortDate(selectedDate)}`}
+                    {period === 'custom'
+                      ? `${formatShortDate(customFrom)} – ${formatShortDate(customTo)}`
+                      : isToday
+                        ? 'Last 7 days'
+                        : `7 days to ${formatShortDate(selectedDate)}`}
                   </CardTitle>
                   <CardDescription>Sales vs purchases</CardDescription>
                 </CardHeader>
@@ -256,8 +306,13 @@ export function DashboardContent() {
           </div>
           {canViewReports ? (
             <div className="flex min-w-0 flex-col gap-4">
-              <GstMonthCard asOfDate={selectedDate} gst={snapshot?.gstMtd} />
+              <GstMonthCard
+                asOfDate={selectedDate}
+                gst={snapshot?.gstMtd}
+                period={period}
+              />
               <ActivityCard
+                dashboardPeriod={period}
                 isToday={isToday}
                 monthView={monthView}
                 selectedDate={selectedDate}
@@ -271,13 +326,6 @@ export function DashboardContent() {
           ) : null}
         </div>
       )}
-      {canViewReports ? (
-        <SalesInvoiceReportDialog
-          onOpenChange={setReportOpen}
-          open={reportOpen}
-          selectedDate={selectedDate}
-        />
-      ) : null}
     </WorkspacePage>
   )
 }

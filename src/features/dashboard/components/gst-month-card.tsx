@@ -17,7 +17,10 @@ import { formatInr } from '#/lib/format-inr.ts'
 import { monthlyGstFilingDates } from '#/lib/gst-period.ts'
 import { cn } from '#/lib/utils.ts'
 
-import type { OwnerDashboardSnapshot } from '#/features/dashboard/dashboard-owner-service.ts'
+import type {
+  DashboardPeriod,
+  OwnerDashboardSnapshot,
+} from '#/features/dashboard/dashboard-owner-service.ts'
 
 function GstLine({
   label,
@@ -56,16 +59,26 @@ function GstLine({
 export function GstMonthCard({
   asOfDate,
   gst,
+  period = 'monthly',
 }: {
   asOfDate: string
   gst: OwnerDashboardSnapshot['gstMtd'] | undefined
+  period?: DashboardPeriod
 }) {
   const due = monthlyGstFilingDates(asOfDate)
+  const title =
+    period === 'daily'
+      ? `GST (${formatShortDate(asOfDate)})`
+      : period === 'yearly'
+        ? `GST (${asOfDate.slice(0, 4)})`
+        : period === 'custom'
+          ? 'GST (custom range)'
+          : 'GST this month'
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">GST this month</CardTitle>
+        <CardTitle className="text-base">{title}</CardTitle>
         <CardDescription>
           Monthly filers: GSTR-1 by {formatShortDate(due.gstr1)}, GSTR-3B by{' '}
           {formatShortDate(due.gstr3b)}

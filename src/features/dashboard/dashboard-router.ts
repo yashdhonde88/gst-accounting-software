@@ -21,6 +21,9 @@ const getOwnerSnapshotInputSchema = z.object({
   companyId: z.string().uuid(),
   asOfDate: z.string().optional(),
   companyStateCode: z.string().length(2),
+  period: z.enum(['daily', 'monthly', 'yearly', 'custom']).optional(),
+  customFrom: z.string().optional(),
+  customTo: z.string().optional(),
 })
 
 export const createDashboardRouter = (
@@ -58,6 +61,9 @@ export const createDashboardRouter = (
               'view_reports',
             ),
             capabilities: listRoleCapabilities(ctx.membership.role),
+            period: input.period,
+            customFrom: input.customFrom,
+            customTo: input.customTo,
           },
         )
       }),

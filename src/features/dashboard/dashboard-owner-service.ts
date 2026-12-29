@@ -141,6 +141,8 @@ export type OwnerDashboardSnapshot = {
   attention: Array<AttentionItem>
 }
 
+export type DashboardPeriod = 'daily' | 'monthly' | 'yearly' | 'custom'
+
 export type OwnerDashboardOptions = {
   /**
    * When true, the caller receives financial figures (cash, sales, ageing, GST,
@@ -154,6 +156,9 @@ export type OwnerDashboardOptions = {
    * rows they may not be entitled to see.
    */
   capabilities?: ReadonlyArray<Capability>
+  period?: DashboardPeriod
+  customFrom?: string
+  customTo?: string
 }
 
 export type OwnerDashboardDeps = {
@@ -558,6 +563,68 @@ function emptyFinancialSnapshot(
   }
 }
 
+function resolveSnapshotPeriod(
+  asOfDate: string,
+  period: DashboardPeriod,
+  customFrom?: string,
+  customTo?: string,
+): {
+  currentStart: string
+  currentEnd: string
+  previousStart: string
+  previousEnd: string
+} {
+  if (period === 'daily') {
+    const prevDay = addCalendarDays(asOfDate, -1)
+    return {
+      currentStart: asOfDate,
+      currentEnd: asOfDate,
+      previousStart: prevDay,
+      previousEnd: prevDay,
+    }
+  }
+
+  if (period === 'yearly') {
+    const year = Number(asOfDate.slice(0, 4)) || new Date().getFullYear()
+    const prevYear = year - 1
+    return {
+      currentStart: `${year}-01-01`,
+      currentEnd: `${year}-12-31`,
+      previousStart: `${prevYear}-01-01`,
+      previousEnd: `${prevYear}-12-31`,
+    }
+  }
+
+  if (period === 'custom') {
+    const rawFrom = customFrom?.trim() || asOfDate
+    const rawTo = customTo?.trim() || asOfDate
+    const currentStart = rawFrom <= rawTo ? rawFrom : rawTo
+    const currentEnd = rawFrom <= rawTo ? rawTo : rawFrom
+    const startMs = Date.parse(`${currentStart}T12:00:00Z`)
+    const endMs = Date.parse(`${currentEnd}T12:00:00Z`)
+    const spanDays =
+      Number.isFinite(startMs) && Number.isFinite(endMs)
+        ? Math.max(0, Math.round((endMs - startMs) / 86_400_000))
+        : 0
+    const previousEnd = addCalendarDays(currentStart, -1)
+    const previousStart = addCalendarDays(previousEnd, -spanDays)
+    return {
+      currentStart,
+      currentEnd,
+      previousStart,
+      previousEnd,
+    }
+  }
+
+  const prev = previousMonthComparablePeriod(asOfDate)
+  return {
+    currentStart: monthStart(asOfDate),
+    currentEnd: asOfDate,
+    previousStart: prev.start,
+    previousEnd: prev.end,
+  }
+}
+
 export async function getOwnerDashboardSnapshot(
   deps: OwnerDashboardDeps,
   companyId: string,
@@ -567,6 +634,7 @@ export async function getOwnerDashboardSnapshot(
 ): Promise<OwnerDashboardSnapshot> {
   const includeReports = options.includeReports ?? false
   const capabilities = options.capabilities ?? []
+  const period = options.period ?? 'monthly'
 
   // Operational callers (billing / inventory) keep the attention queue — low
   // stock and similar — but never receive company financials.
@@ -586,9 +654,37 @@ export async function getOwnerDashboardSnapshot(
     )
   }
 
-  const trendRange = dateRangeEndingOn(asOfDate, 7)
-  const currentMonthStart = monthStart(asOfDate)
-  const previousPeriod = previousMonthComparablePeriod(asOfDate)
+  const periodWindow = resolveSnapshotPeriod(
+    asOfDate,
+    period,
+    options.customFrom,
+    options.customTo,
+  )
+  const trendRange =
+    period === 'custom'
+      ? (() => {
+          const dates: Array<string> = []
+          let cursor = periodWindow.currentStart
+          while (cursor <= periodWindow.currentEnd && dates.length < 31) {
+            dates.push(cursor)
+            cursor = addCalendarDays(cursor, 1)
+          }
+          return {
+            startDate: dates[0] ?? periodWindow.currentStart,
+            endDate: dates[dates.length - 1] ?? periodWindow.currentEnd,
+            dates,
+          }
+        })()
+      : dateRangeEndingOn(asOfDate, 7)
+
+  const summaryFetchStart =
+    periodWindow.previousStart < periodWindow.currentStart
+      ? periodWindow.previousStart
+      : periodWindow.currentStart
+  const summaryFetchEnd =
+    periodWindow.currentEnd > periodWindow.previousEnd
+      ? periodWindow.currentEnd
+      : periodWindow.previousEnd
 
   const [
     todaySummary,
@@ -616,8 +712,8 @@ export async function getOwnerDashboardSnapshot(
     listDashboardSummariesBetween(
       deps.summaries,
       companyId,
-      previousPeriod.start,
-      asOfDate,
+      summaryFetchStart,
+      summaryFetchEnd,
     ),
     deps.invoices.listByCompanyId(companyId),
     deps.bills.listByCompanyId(companyId),
@@ -713,29 +809,32 @@ export async function getOwnerDashboardSnapshot(
 
   const currentMonthTotals = sumSummariesInRange(
     monthSummaryRows,
-    currentMonthStart,
-    asOfDate,
+    periodWindow.currentStart,
+    periodWindow.currentEnd,
   )
   const previousMonthTotals = sumSummariesInRange(
     monthSummaryRows,
-    previousPeriod.start,
-    previousPeriod.end,
+    periodWindow.previousStart,
+    periodWindow.previousEnd,
   )
   const currentMonthExpenses = sumExpensesInRange(
     expenseRows,
-    currentMonthStart,
-    asOfDate,
+    periodWindow.currentStart,
+    periodWindow.currentEnd,
   )
   const previousMonthExpenses = sumExpensesInRange(
     expenseRows,
-    previousPeriod.start,
-    previousPeriod.end,
+    periodWindow.previousStart,
+    periodWindow.previousEnd,
   )
-  const currentLabel = formatCompareLabel(currentMonthStart, asOfDate)
+  const currentLabel = formatCompareLabel(
+    periodWindow.currentStart,
+    periodWindow.currentEnd,
+  )
   const gstMtd = buildGstr3bReport({
     companyId,
-    periodStart: currentMonthStart,
-    periodEnd: asOfDate,
+    periodStart: periodWindow.currentStart,
+    periodEnd: periodWindow.currentEnd,
     documents: gstDocuments,
   })
 
@@ -810,8 +909,8 @@ export async function getOwnerDashboardSnapshot(
     monthCompare: {
       currentLabel,
       previousLabel: formatCompareLabel(
-        previousPeriod.start,
-        previousPeriod.end,
+        periodWindow.previousStart,
+        periodWindow.previousEnd,
       ),
       current: {
         salesTotal: currentMonthTotals.salesTotal,
