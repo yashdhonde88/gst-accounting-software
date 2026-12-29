@@ -1,13 +1,11 @@
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
-import { Badge } from '#/components/ui/badge.tsx'
 import { Card, CardContent } from '#/components/ui/card.tsx'
 import { CountUpNumber } from '#/components/ui/count-up.tsx'
 import { Skeleton } from '#/components/ui/skeleton.tsx'
 import { moneyTone } from '#/features/dashboard/money-tone.ts'
 import { computeNetPosition } from '#/features/dashboard/net-position.ts'
-import { periodChangeBadgeIntent } from '#/lib/badge-intent.ts'
 import { formatShortDate } from '#/lib/calendar-date.ts'
 import { formatInr } from '#/lib/format-inr.ts'
 import { cn } from '#/lib/utils.ts'
@@ -16,7 +14,6 @@ import type {
   DashboardPeriod,
   OwnerDashboardSnapshot,
 } from '#/features/dashboard/dashboard-owner-service.ts'
-import type { MonthFigure } from '#/features/dashboard/dashboard-view.ts'
 
 type Tile = {
   key: string
@@ -63,14 +60,12 @@ function TileCard({ tile }: { tile: Tile }) {
  */
 export function MoneyTiles({
   snapshot,
-  sales,
   period = 'monthly',
   selectedDate,
   customFrom,
   customTo,
 }: {
   snapshot: OwnerDashboardSnapshot | undefined
-  sales: MonthFigure | undefined
   period?: DashboardPeriod
   selectedDate?: string
   customFrom?: string
@@ -92,47 +87,41 @@ export function MoneyTiles({
     )
   }
 
-  const { balances } = snapshot
+  const { balances, collection } = snapshot
   const overdue = Number(balances.receivableOverdue)
   const dueSoon = Number(balances.payableDueThisWeek)
   const activeDate = selectedDate || snapshot.asOfDate
-  const salesTileLabel =
+  const collectionTileLabel =
     period === 'daily'
-      ? `Sales (${formatShortDate(activeDate)})`
+      ? `Total collection (${formatShortDate(activeDate)})`
       : period === 'yearly'
-        ? `Sales (${activeDate.slice(0, 4)})`
+        ? `Total collection (${activeDate.slice(0, 4)})`
         : period === 'custom' && customFrom && customTo
-          ? `Sales (${formatShortDate(customFrom)} – ${formatShortDate(customTo)})`
-          : 'Sales this month'
-  const compareWindowLabel =
-    period === 'daily'
-      ? 'vs previous day'
-      : period === 'yearly'
-        ? 'vs last year'
-        : period === 'custom'
-          ? 'vs previous period'
-          : 'vs last month'
+          ? `Total collection (${formatShortDate(customFrom)} – ${formatShortDate(customTo)})`
+          : 'Total collection (This month)'
 
   const tiles: Array<Tile> = [
     {
-      key: 'sales',
-      label: salesTileLabel,
-      value: snapshot.monthCompare.current.salesTotal,
+      key: 'collection',
+      label: collectionTileLabel,
+      value: collection.total,
       toneClassName: 'text-foreground',
-      to: '/app/sales',
-      footer: sales?.change ? (
-        <span className="flex min-w-0 items-center gap-1.5">
-          <Badge
-            variant={periodChangeBadgeIntent(sales.change)}
-          >
-            {sales.change.label}
-          </Badge>
-          <span className={footerClassName}>{compareWindowLabel}</span>
-        </span>
-      ) : (
-        <span className={footerClassName}>
-          {snapshot.monthCompare.currentLabel}
-        </span>
+      to: '/app/accounts',
+      footer: (
+        <div className="mt-1 grid grid-cols-2 gap-2 border-t border-border/60 pt-2 text-xs">
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-muted-foreground">Cash</span>
+            <span className="truncate font-medium tabular-nums text-foreground">
+              {formatInr(collection.cashTotal)}
+            </span>
+          </div>
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-muted-foreground">Banks</span>
+            <span className="truncate font-medium tabular-nums text-foreground">
+              {formatInr(collection.bankTotal)}
+            </span>
+          </div>
+        </div>
       ),
     },
     {

@@ -1045,14 +1045,80 @@ describe('getOwnerDashboardSnapshot money position and setup', () => {
       }),
     )
 
+    const postings = new InMemoryLedgerPostingRepository()
+    const ledgers = new InMemoryLedgerAccountRepository()
+    const now = new Date()
+    await ledgers.createMany([
+      {
+        id: 'cash',
+        companyId,
+        code: '1000',
+        name: 'Cash',
+        accountType: 'asset',
+        systemKey: 'cash',
+        isSystem: true,
+        createdAt: now,
+      },
+      {
+        id: 'bank',
+        companyId,
+        code: '1010',
+        name: 'Bank',
+        accountType: 'asset',
+        systemKey: 'bank',
+        isSystem: true,
+        createdAt: now,
+      },
+      {
+        id: 'sales',
+        companyId,
+        code: '4000',
+        name: 'Sales',
+        accountType: 'income',
+        systemKey: 'sales',
+        isSystem: true,
+        createdAt: now,
+      },
+    ])
+    await postLedgerEntry(postings, {
+      companyId,
+      entryDate: '2026-03-10',
+      narration: 'March bank receipt',
+      voucherType: 'receipt',
+      lines: [
+        { ledgerAccountId: 'bank', debit: '400.00', credit: '0.00' },
+        { ledgerAccountId: 'sales', debit: '0.00', credit: '400.00' },
+      ],
+    })
+    await postLedgerEntry(postings, {
+      companyId,
+      entryDate: '2026-07-10',
+      narration: 'July bank receipt',
+      voucherType: 'receipt',
+      lines: [
+        { ledgerAccountId: 'bank', debit: '300.00', credit: '0.00' },
+        { ledgerAccountId: 'sales', debit: '0.00', credit: '300.00' },
+      ],
+    })
+    await postLedgerEntry(postings, {
+      companyId,
+      entryDate: asOfDate,
+      narration: 'Daily cash receipt',
+      voucherType: 'receipt',
+      lines: [
+        { ledgerAccountId: 'cash', debit: '150.00', credit: '0.00' },
+        { ledgerAccountId: 'sales', debit: '0.00', credit: '150.00' },
+      ],
+    })
+
     const deps = {
       summaries,
       invoices,
       bills: new InMemoryPurchaseBillRepository(),
       parties: new InMemoryPartyRepository(),
       expenses: new InMemoryExpenseRepository(),
-      postings: new InMemoryLedgerPostingRepository(),
-      ledgers: new InMemoryLedgerAccountRepository(),
+      postings,
+      ledgers,
       items: new InMemoryItemRepository(),
       stockBalances: new InMemoryStockStore(),
       notes: new InMemoryCreditDebitNoteRepository(),
@@ -1067,12 +1133,22 @@ describe('getOwnerDashboardSnapshot money position and setup', () => {
       period: 'daily',
     })
     expect(daily.monthCompare.current.salesTotal).toBe('150.00')
+    expect(daily.collection).toEqual({
+      total: '150.00',
+      cashTotal: '150.00',
+      bankTotal: '0.00',
+    })
 
     const yearly = await getOwnerDashboardSnapshot(deps, companyId, asOfDate, '24', {
       ...baseOpts,
       period: 'yearly',
     })
     expect(yearly.monthCompare.current.salesTotal).toBe('650.00')
+    expect(yearly.collection).toEqual({
+      total: '850.00',
+      cashTotal: '150.00',
+      bankTotal: '700.00',
+    })
 
     const custom = await getOwnerDashboardSnapshot(deps, companyId, asOfDate, '24', {
       ...baseOpts,
@@ -1081,5 +1157,10 @@ describe('getOwnerDashboardSnapshot money position and setup', () => {
       customTo: '2026-07-15',
     })
     expect(custom.monthCompare.current.salesTotal).toBe('450.00')
+    expect(custom.collection).toEqual({
+      total: '450.00',
+      cashTotal: '150.00',
+      bankTotal: '300.00',
+    })
   })
 })

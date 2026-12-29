@@ -137,6 +137,11 @@ export type OwnerDashboardSnapshot = {
     inputGst: string
     netGstPayable: string
   }
+  collection: {
+    total: string
+    cashTotal: string
+    bankTotal: string
+  }
   /** Ranked "needs attention" rows, already filtered to what this caller may see. */
   attention: Array<AttentionItem>
 }
@@ -332,6 +337,49 @@ async function computeCashFlowForDate(
   return {
     moneyIn: moneyIn.toFixed(2),
     moneyOut: moneyOut.toFixed(2),
+  }
+}
+
+async function computeCollectionInRange(
+  deps: Pick<OwnerDashboardDeps, 'postings' | 'ledgers'>,
+  companyId: string,
+  startDate: string,
+  endDate: string,
+) {
+  const [entries, accounts] = await Promise.all([
+    deps.postings.listByCompanyId(companyId),
+    deps.ledgers.listByCompanyId(companyId),
+  ])
+  const cashIds = new Set(
+    accounts
+      .filter((account) => account.systemKey === 'cash')
+      .map((account) => account.id),
+  )
+  const bankIds = new Set(
+    accounts
+      .filter((account) => account.systemKey === 'bank')
+      .map((account) => account.id),
+  )
+
+  let cashTotal = new Decimal(0)
+  let bankTotal = new Decimal(0)
+
+  for (const entry of entries) {
+    if (entry.entryDate < startDate || entry.entryDate > endDate) continue
+
+    for (const line of entry.lines) {
+      if (cashIds.has(line.ledgerAccountId)) {
+        cashTotal = cashTotal.plus(line.debit)
+      } else if (bankIds.has(line.ledgerAccountId)) {
+        bankTotal = bankTotal.plus(line.debit)
+      }
+    }
+  }
+
+  return {
+    total: cashTotal.plus(bankTotal).toFixed(2),
+    cashTotal: cashTotal.toFixed(2),
+    bankTotal: bankTotal.toFixed(2),
   }
 }
 
@@ -559,6 +607,11 @@ function emptyFinancialSnapshot(
         expensesPercent: '0.00',
       },
     },
+    collection: {
+      total: '0.00',
+      cashTotal: '0.00',
+      bankTotal: '0.00',
+    },
     attention,
   }
 }
@@ -695,6 +748,7 @@ export async function getOwnerDashboardSnapshot(
     parties,
     expenseRows,
     cashFlow,
+    collection,
     cashBankBalance,
     receivablesAgeing,
     payablesAgeing,
@@ -720,6 +774,12 @@ export async function getOwnerDashboardSnapshot(
     deps.parties.listByCompanyId(companyId),
     deps.expenses.listByCompanyId(companyId),
     computeCashFlowForDate(deps, companyId, asOfDate),
+    computeCollectionInRange(
+      deps,
+      companyId,
+      periodWindow.currentStart,
+      periodWindow.currentEnd,
+    ),
     computeCashBankBalance(deps, companyId),
     buildReceivablesAgeing(
       {
@@ -945,6 +1005,7 @@ export async function getOwnerDashboardSnapshot(
       inputGst: gstMtd.inputGst,
       netGstPayable: gstMtd.netGstPayable,
     },
+    collection,
     attention,
   }
 }

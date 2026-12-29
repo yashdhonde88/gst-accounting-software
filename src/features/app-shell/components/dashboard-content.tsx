@@ -139,9 +139,6 @@ export function DashboardContent() {
   const monthView = snapshot
     ? buildMonthCompareView(snapshot.monthCompare)
     : null
-  const salesFigure = monthView?.figures.find(
-    (figure) => figure.key === 'sales',
-  )
 
   const checklist =
     snapshot && company && capabilities.includes('manage_company')
@@ -241,7 +238,6 @@ export function DashboardContent() {
             customFrom={customFrom}
             customTo={customTo}
             period={period}
-            sales={salesFigure}
             selectedDate={selectedDate}
             snapshot={snapshot}
           />
