@@ -481,12 +481,12 @@ body {
 [data-voucher-grid] table {
   border-collapse: collapse;
   table-layout: fixed;
-  /* Keeps every column readable; narrower screens scroll horizontally. */
-  min-width: 92rem;
+  /* Fits compactly on 1280px–1440px laptops; narrower screens scroll horizontally. */
+  min-width: 66rem;
 }
 
 [data-voucher-grid] [data-slot='table-head'] {
-  @apply h-9 border border-border/80 bg-muted/50 px-2 py-0 text-left align-middle font-medium;
+  @apply h-auto min-h-9 border border-border/80 bg-muted/50 px-1.5 py-1.5 text-left align-middle text-[11px] leading-tight font-medium whitespace-normal;
 }
 
 [data-voucher-grid] [data-slot='table-cell'] {
@@ -495,69 +495,69 @@ body {
 
 [data-voucher-grid] th[data-voucher-col='item'],
 [data-voucher-grid] td[data-voucher-col='item'] {
-  width: 13rem;
-  min-width: 13rem;
+  width: 7.5rem;
+  min-width: 7.5rem;
 }
 
 [data-voucher-grid] th[data-voucher-col='item-group'],
 [data-voucher-grid] td[data-voucher-col='item-group'] {
-  width: 8.75rem;
+  width: 5.75rem;
 }
 
 [data-voucher-grid] th[data-voucher-col='batch'],
 [data-voucher-grid] td[data-voucher-col='batch'] {
-  width: 8rem;
-  @apply px-1;
+  width: 4.75rem;
+  @apply px-0.5;
 }
 
 [data-voucher-grid] th[data-voucher-col='mfg'],
 [data-voucher-grid] td[data-voucher-col='mfg'],
 [data-voucher-grid] th[data-voucher-col='exp'],
 [data-voucher-grid] td[data-voucher-col='exp'] {
-  width: 8.25rem;
-  @apply px-1;
+  width: 6.5rem;
+  @apply px-0.5;
 }
 
 [data-voucher-grid] th[data-voucher-col='qty'],
 [data-voucher-grid] td[data-voucher-col='qty'],
 [data-voucher-grid] th[data-voucher-col='free'],
 [data-voucher-grid] td[data-voucher-col='free'] {
-  width: 4.5rem;
-  @apply px-1;
+  width: 3rem;
+  @apply px-0.5;
 }
 
 [data-voucher-grid] th[data-voucher-col='unit'],
 [data-voucher-grid] td[data-voucher-col='unit'] {
-  width: 4.75rem;
+  width: 4rem;
 }
 
 [data-voucher-grid] th[data-voucher-col='godown'],
 [data-voucher-grid] td[data-voucher-col='godown'] {
-  width: 6.5rem;
+  width: 5.5rem;
 }
 
 [data-voucher-grid] th[data-voucher-col='rate'],
 [data-voucher-grid] td[data-voucher-col='rate'] {
-  width: 6.75rem;
+  width: 4.75rem;
 }
 
 [data-voucher-grid] th[data-voucher-col='mrp'],
 [data-voucher-grid] td[data-voucher-col='mrp'] {
-  width: 5.5rem;
+  width: 4.25rem;
 }
 
 [data-voucher-grid] th[data-voucher-col='disc'],
 [data-voucher-grid] td[data-voucher-col='disc'] {
   width: 2.75rem;
-  @apply px-1;
+  @apply px-0.5;
 }
 
 [data-voucher-grid] th[data-voucher-col='text-disc'],
 [data-voucher-grid] td[data-voucher-col='text-disc'],
 [data-voucher-grid] th[data-voucher-col='retail-disc'],
 [data-voucher-grid] td[data-voucher-col='retail-disc'] {
-  width: 5rem;
-  @apply px-1;
+  width: 3.5rem;
+  @apply px-0.5;
 }
 
 [data-voucher-grid] th[data-voucher-col='taxable'],
@@ -568,16 +568,15 @@ body {
 [data-voucher-grid] td[data-voucher-col='total'],
 [data-voucher-grid] th[data-voucher-col='gst'],
 [data-voucher-grid] td[data-voucher-col='gst'] {
-  /* Fits ₹99,99,99,999.99 without spilling into the next column. */
-  width: 8.5rem;
+  width: 5.5rem;
   overflow: hidden;
   white-space: nowrap;
-  @apply px-2 text-right;
+  @apply px-1.5 text-right;
 }
 
 [data-voucher-grid] th[data-voucher-col='actions'],
 [data-voucher-grid] td[data-voucher-col='actions'] {
-  width: 2.5rem;
+  width: 2rem;
   @apply px-0;
 }
 
@@ -586,11 +585,12 @@ body {
 [data-voucher-grid] td[data-voucher-col='disc'] [data-voucher-grid-control],
 [data-voucher-grid] td[data-voucher-col='text-disc'] [data-voucher-grid-control],
 [data-voucher-grid] td[data-voucher-col='retail-disc'] [data-voucher-grid-control] {
-  @apply px-1 text-center;
+  @apply px-0.5 text-center;
 }
 
-[data-voucher-grid] td[data-voucher-col='rate'] [data-voucher-grid-control] {
-  @apply px-1.5 text-right;
+[data-voucher-grid] td[data-voucher-col='rate'] [data-voucher-grid-control],
+[data-voucher-grid] td[data-voucher-col='mrp'] [data-voucher-grid-control] {
+  @apply px-1 text-right;
 }
 
 [data-voucher-grid] [data-voucher-grid-cell]:focus-within {
@@ -608,9 +608,16 @@ body {
 [data-voucher-grid]
   [data-voucher-grid-cell]
   [data-master-lookup][data-voucher-grid-control] {
-  @apply h-9 w-full min-w-0 rounded-none border-0 bg-transparent px-2 py-0 text-sm shadow-none;
+  @apply h-9 w-full min-w-0 rounded-none border-0 bg-transparent px-1.5 py-0 text-xs shadow-none;
   @apply hover:bg-transparent focus-visible:border-0 focus-visible:ring-0 focus-visible:outline-none;
   @apply dark:bg-transparent dark:hover:bg-transparent;
+}
+
+[data-voucher-grid]
+  [data-voucher-grid-cell]
+  input[type='date'][data-voucher-grid-control]::-webkit-calendar-picker-indicator {
+  margin-left: 0;
+  padding: 0;
 }
 
 [data-voucher-grid]
