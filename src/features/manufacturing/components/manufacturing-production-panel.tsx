@@ -32,7 +32,6 @@ import {
   TableHeader,
   TableRow,
 } from '#/components/ui/table.tsx'
-import { unitOptions } from '#/features/app-shell/data/india-masters.ts'
 import { WorkspacePage } from '#/features/app-shell/components/workspace-page.tsx'
 import { toastActionError } from '#/features/app-shell/form-error.ts'
 import { useWorkspace } from '#/features/app-shell/workspace-context.tsx'
@@ -263,7 +262,6 @@ export function ManufacturingProductionPanel() {
   const [processId, setProcessId] = React.useState('')
   const [finishedItemId, setFinishedItemId] = React.useState('')
   const [producedQty, setProducedQty] = React.useState('1')
-  const [producedUnit, setProducedUnit] = React.useState('Meter')
   const [labourEmployeeId, setLabourEmployeeId] = React.useState('')
   const [batchNo, setBatchNo] = React.useState('')
   const [manufactureDate, setManufactureDate] = React.useState(() =>
@@ -419,7 +417,6 @@ export function ManufacturingProductionPanel() {
       setProcessId('')
       setBatchByRowKey({})
       setFinishedItemId('')
-      setProducedUnit('Meter')
       return
     }
     setProcessId(nextProcessId)
@@ -429,9 +426,6 @@ export function ManufacturingProductionPanel() {
       const parsed = parseProcessData(picked)
       if (parsed.finishedQty) {
         setProducedQty(parsed.finishedQty)
-      }
-      if (parsed.finishedUnit) {
-        setProducedUnit(parsed.finishedUnit)
       }
       const matchedFinished =
         finishedGoodOptions.find(
@@ -548,7 +542,8 @@ export function ManufacturingProductionPanel() {
       finishedItemName: resolvedFinishedItemName,
       batchNo: batchNo.trim(),
       producedQty: formatQty(targetQty),
-      producedUnit,
+      producedUnit:
+        selectedProcess.finishedUnit || selectedFinishedOption.unit || 'Meter',
       manufactureDate: manufactureDate.trim() || productionDate,
       expiryDate: expiryDate.trim(),
       mrp: mrp.trim(),
@@ -579,7 +574,10 @@ export function ManufacturingProductionPanel() {
           itemGroup: 'Finished Goods',
           hsnCode: firstRaw?.hsnCode || '0000',
           gstRate: firstRaw?.gstRate || '5.00',
-          baseUnit: producedUnit || selectedFinishedOption.unit || 'Meter',
+          baseUnit:
+            selectedProcess.finishedUnit ||
+            selectedFinishedOption.unit ||
+            'Meter',
           alternateUnit: '',
           conversionFactor: 'Finished Goods',
           mrp: entry.mrp || '0.00',
@@ -772,7 +770,7 @@ export function ManufacturingProductionPanel() {
         </CardHeader>
         <CardContent>
           <form className="flex flex-col gap-4" onSubmit={handleRecord}>
-            <div className="grid gap-3 sm:grid-cols-5">
+            <div className="grid gap-3 sm:grid-cols-4">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="prod-date">Date</Label>
                 <DatePicker
@@ -832,23 +830,6 @@ export function ManufacturingProductionPanel() {
                   value={producedQty}
                 />
               </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="prod-unit">Unit</Label>
-                <Select onValueChange={setProducedUnit} value={producedUnit}>
-                  <SelectTrigger className="w-full" id="prod-unit">
-                    <SelectValue placeholder="Select unit" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {unitOptions.map((unit) => (
-                        <SelectItem key={unit.label} value={unit.label}>
-                          {unit.label}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </div>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-4">
@@ -862,13 +843,8 @@ export function ManufacturingProductionPanel() {
                       const picked = finishedGoodOptions.find(
                         (entry) => entry.value === nextId,
                       )
-                      if (picked) {
-                        if (!selectedProcess?.finishedUnit) {
-                          setProducedUnit(picked.unit || 'Meter')
-                        }
-                        if (!mrp && Number(picked.mrp) > 0) {
-                          setMrp(picked.mrp)
-                        }
+                      if (picked && !mrp && Number(picked.mrp) > 0) {
+                        setMrp(picked.mrp)
                       }
                     }}
                     value={finishedItemId}
