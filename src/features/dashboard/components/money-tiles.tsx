@@ -21,7 +21,7 @@ type Tile = {
   toneClassName: string
   footer: ReactNode
   to: string
-  search?: { tab: 'ageing' }
+  search?: { tab: 'ageing' | 'pl' }
 }
 
 const footerClassName = 'truncate text-xs text-muted-foreground'
@@ -72,8 +72,8 @@ export function MoneyTiles({
 }) {
   if (!snapshot) {
     return (
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, index) => (
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+        {Array.from({ length: 5 }).map((_, index) => (
           <Card key={index}>
             <CardContent className="flex flex-col gap-2">
               <Skeleton className="h-3 w-20" />
@@ -86,7 +86,7 @@ export function MoneyTiles({
     )
   }
 
-  const { balances, collection, inventory } = snapshot
+  const { balances, collection, inventory, profitLoss } = snapshot
   const dueSoon = Number(balances.payableDueThisWeek)
   const activeDate = selectedDate || snapshot.asOfDate
   const periodLabel =
@@ -190,10 +190,35 @@ export function MoneyTiles({
         </div>
       ),
     },
+    {
+      key: 'profit-loss',
+      label: `Profit & loss (${periodLabel})`,
+      value: profitLoss.netProfit,
+      toneClassName:
+        Number(profitLoss.netProfit) < 0 ? 'text-money-out' : 'text-money-in',
+      to: '/app/reports',
+      search: { tab: 'pl' },
+      footer: (
+        <div className="mt-1 grid grid-cols-2 gap-2 border-t border-border/60 pt-2 text-xs">
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-muted-foreground">Income</span>
+            <span className="truncate font-medium tabular-nums text-money-in">
+              {formatInr(profitLoss.totalIncome)}
+            </span>
+          </div>
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-muted-foreground">Expense</span>
+            <span className="truncate font-medium tabular-nums text-money-out">
+              {formatInr(profitLoss.totalExpense)}
+            </span>
+          </div>
+        </div>
+      ),
+    },
   ]
 
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
       {tiles.map((tile) => (
         <TileCard key={tile.key} tile={tile} />
       ))}

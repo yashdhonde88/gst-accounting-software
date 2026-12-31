@@ -153,6 +153,11 @@ export type OwnerDashboardSnapshot = {
     finishedGoods: string
     packagingMaterial: string
   }
+  profitLoss: {
+    totalIncome: string
+    totalExpense: string
+    netProfit: string
+  }
   /** Ranked "needs attention" rows, already filtered to what this caller may see. */
   attention: Array<AttentionItem>
 }
@@ -351,7 +356,7 @@ async function computeCashFlowForDate(
   }
 }
 
-async function computeCollectionInRange(
+async function computePeriodCollectionAndProfitLoss(
   deps: Pick<OwnerDashboardDeps, 'postings' | 'ledgers'>,
   companyId: string,
   startDate: string,
@@ -371,10 +376,22 @@ async function computeCollectionInRange(
       .filter((account) => account.systemKey === 'bank')
       .map((account) => account.id),
   )
+  const incomeIds = new Set(
+    accounts
+      .filter((account) => account.accountType === 'income')
+      .map((account) => account.id),
+  )
+  const expenseIds = new Set(
+    accounts
+      .filter((account) => account.accountType === 'expense')
+      .map((account) => account.id),
+  )
 
   let cashTotal = new Decimal(0)
   let bankTotal = new Decimal(0)
   let expensesTotal = new Decimal(0)
+  let totalIncome = new Decimal(0)
+  let totalExpense = new Decimal(0)
 
   for (const entry of entries) {
     if (entry.entryDate < startDate || entry.entryDate > endDate) continue
@@ -387,14 +404,26 @@ async function computeCollectionInRange(
         bankTotal = bankTotal.plus(line.debit)
         expensesTotal = expensesTotal.plus(line.credit)
       }
+      if (incomeIds.has(line.ledgerAccountId)) {
+        totalIncome = totalIncome.plus(line.credit).minus(line.debit)
+      } else if (expenseIds.has(line.ledgerAccountId)) {
+        totalExpense = totalExpense.plus(line.debit).minus(line.credit)
+      }
     }
   }
 
   return {
-    total: cashTotal.plus(bankTotal).toFixed(2),
-    cashTotal: cashTotal.toFixed(2),
-    bankTotal: bankTotal.toFixed(2),
-    expensesTotal: expensesTotal.toFixed(2),
+    collection: {
+      total: cashTotal.plus(bankTotal).toFixed(2),
+      cashTotal: cashTotal.toFixed(2),
+      bankTotal: bankTotal.toFixed(2),
+      expensesTotal: expensesTotal.toFixed(2),
+    },
+    profitLoss: {
+      totalIncome: totalIncome.toFixed(2),
+      totalExpense: totalExpense.toFixed(2),
+      netProfit: totalIncome.minus(totalExpense).toFixed(2),
+    },
   }
 }
 
@@ -697,6 +726,11 @@ function emptyFinancialSnapshot(
       finishedGoods: '0.00',
       packagingMaterial: '0.00',
     },
+    profitLoss: {
+      totalIncome: '0.00',
+      totalExpense: '0.00',
+      netProfit: '0.00',
+    },
     attention,
   }
 }
@@ -833,7 +867,7 @@ export async function getOwnerDashboardSnapshot(
     parties,
     expenseRows,
     cashFlow,
-    collection,
+    periodMetrics,
     inventoryBreakdown,
     cashBankBalance,
     receivablesAgeing,
@@ -860,7 +894,7 @@ export async function getOwnerDashboardSnapshot(
     deps.parties.listByCompanyId(companyId),
     deps.expenses.listByCompanyId(companyId),
     computeCashFlowForDate(deps, companyId, asOfDate),
-    computeCollectionInRange(
+    computePeriodCollectionAndProfitLoss(
       deps,
       companyId,
       periodWindow.currentStart,
@@ -1092,8 +1126,9 @@ export async function getOwnerDashboardSnapshot(
       inputGst: gstMtd.inputGst,
       netGstPayable: gstMtd.netGstPayable,
     },
-    collection,
+    collection: periodMetrics.collection,
     inventory: inventoryBreakdown,
+    profitLoss: periodMetrics.profitLoss,
     attention,
   }
 }

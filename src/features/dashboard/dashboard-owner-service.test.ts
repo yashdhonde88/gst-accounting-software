@@ -1079,6 +1079,16 @@ describe('getOwnerDashboardSnapshot money position and setup', () => {
         isSystem: true,
         createdAt: now,
       },
+      {
+        id: 'expenses',
+        companyId,
+        code: '5000',
+        name: 'Expenses',
+        accountType: 'expense',
+        systemKey: 'expenses',
+        isSystem: true,
+        createdAt: now,
+      },
     ])
     await postLedgerEntry(postings, {
       companyId,
@@ -1181,7 +1191,7 @@ describe('getOwnerDashboardSnapshot money position and setup', () => {
       narration: 'Daily bank expense',
       voucherType: 'payment',
       lines: [
-        { ledgerAccountId: 'sales', debit: '50.00', credit: '0.00' },
+        { ledgerAccountId: 'expenses', debit: '50.00', credit: '0.00' },
         { ledgerAccountId: 'bank', debit: '0.00', credit: '50.00' },
       ],
     })
@@ -1220,6 +1230,11 @@ describe('getOwnerDashboardSnapshot money position and setup', () => {
       finishedGoods: '600.00',
       packagingMaterial: '300.00',
     })
+    expect(daily.profitLoss).toEqual({
+      totalIncome: '150.00',
+      totalExpense: '50.00',
+      netProfit: '100.00',
+    })
 
     const yearly = await getOwnerDashboardSnapshot(deps, companyId, asOfDate, '24', {
       ...baseOpts,
@@ -1231,6 +1246,11 @@ describe('getOwnerDashboardSnapshot money position and setup', () => {
       cashTotal: '150.00',
       bankTotal: '700.00',
       expensesTotal: '50.00',
+    })
+    expect(yearly.profitLoss).toEqual({
+      totalIncome: '850.00',
+      totalExpense: '50.00',
+      netProfit: '800.00',
     })
 
     const custom = await getOwnerDashboardSnapshot(deps, companyId, asOfDate, '24', {
@@ -1245,6 +1265,11 @@ describe('getOwnerDashboardSnapshot money position and setup', () => {
       cashTotal: '150.00',
       bankTotal: '300.00',
       expensesTotal: '50.00',
+    })
+    expect(custom.profitLoss).toEqual({
+      totalIncome: '450.00',
+      totalExpense: '50.00',
+      netProfit: '400.00',
     })
   })
 })
